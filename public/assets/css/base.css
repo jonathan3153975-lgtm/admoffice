@@ -1,0 +1,294 @@
+:root{
+    /* CORES */
+    --bg: #e6e6e6;
+    --text: #35445b;
+    --primary: #2C3540;
+    --secondary: #dce7f0;
+    --destaque: #ffd21f;
+
+    /* DIMENSÕES CONFIGURÁVEIS */
+    --sidebar-width: 260px;
+    --sidebar-collapsed: 76px;
+    --topbar-height: 65px;
+    --footer-height: 42px;
+    --radius: 14px;
+    /* --transition: .35s cubic-bezier(.22, 1, .36, 1); */
+    --transition: .35s ease;
+}
+
+
+
+/* ==================================
+   ESTRUTURA PRINCIPAL
+================================== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 30px;
+    height: 100vh;
+}
+
+
+.app-shell {
+    width: 100%;
+    overflow: hidden;
+}
+
+/* ==================================
+   TOPBAR
+================================== */
+.topbar{
+    /*POSICIONAMENTO E TAMANHO; */
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--topbar-height);
+    z-index: 90;
+    padding: 0 22px;
+    
+    /* CONFIGURAÇÃO DE ELEMENTOS */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    
+    /* VISUAL */
+    background: var(--primary);
+    box-shadow:
+        0 4px 12px rgba(111,111,111,0.8);
+
+}
+
+
+/* ==================================
+   SIDEBAR
+================================== */
+.sidebar {
+    /*POSICIONAMENTO E TAMANHO; */
+    position: fixed;
+    z-index: 100;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    padding: 5px;
+    background: var(--primary);
+    box-shadow:
+        4px 0 15px rgba(51, 51, 51, 0.8);
+    
+    /* Permite o botão ultrapassar a borda */
+    overflow: visible;
+    transition: width .35s cubic-bezier(.22, 1, .36, 1);
+
+    .sidebar-header{
+        background-color: color-mix(in srgb, var(--primary) 90%, #c1c1c1);
+        border-radius: 10px;
+        height: calc(var(--topbar-height) - 5px);
+        padding: 5px 10px;
+        margin-bottom: 5px;
+        
+    }
+    .sidebar-title{
+        font-size: 15pt;
+        color: var(--secondary);
+        transition: opacity .30s cubic-bezier(.22, 1, .36, 1);
+    }
+
+    .sidebar-toggle{
+        /*POSICIONAMENTO E TAMANHO; */
+        position: fixed;
+        left: calc(var(--sidebar-width) - 5px);
+        top: calc(var(--topbar-height) - 50px);
+        z-index: 101;
+        width: 38px;
+        height: 38px;
+
+        /* VISUAL */
+        border: 1px solid color-mix(in srgb, var(--destaque) 95%, black);
+        border-radius: 50%;
+        cursor: pointer;
+        color: var(--text);
+        background: var(--destaque);
+        box-shadow:
+            3px 3px 7px color-mix(in srgb, var(--primary) 95%, var(--destaque)),
+            -2px -2px 5px color-mix(in srgb, var(--destaque) 40%, var(--primary));
+
+        transition:
+            left var(--transition),
+            top var(--transition),
+            transform var(--transition);        
+    } 
+}
+
+
+/* ==================================
+   NAVEGAÇÃO
+================================== */
+.sidebar-scroll {
+    /* height: calc(100% - 54px); */
+    height: calc(100% - (calc(var(--topbar-height) + var(--footer-height))));
+    /* padding: 5px 12px 18px; */
+    padding: 5px 2px;
+    margin: 5px 2px;
+}
+
+/* INDICADOR DA POSIÇÃO DO MENU */
+.nav-indicator {
+    position: absolute;
+    z-index: 0;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 0;
+    border-radius: 11px;
+    background: linear-gradient(135deg,#119bd0,#0879b5);
+    box-shadow:
+        3px 3px 8px rgba(0, 90, 150, .22),
+        -2px -2px 6px rgba(255,255,255,.3);
+
+    pointer-events: none;
+    transition:
+        transform .45s cubic-bezier(.22, 1, .36, 1),
+        height .45s cubic-bezier(.22, 1, .36, 1),
+        width .45s cubic-bezier(.22, 1, .36, 1);
+}
+
+
+.sidebar-nav{
+    position: relative;
+    width: 100%;
+        /* MENU ACCORDION */
+        .nav-group {
+            position: relative;
+        }
+
+        .submenu {
+            max-height: 0;
+            overflow: hidden;
+            padding-left: 14px;
+            transition: max-height .35s ease;
+        }
+
+            .nav-group.open .submenu {
+                max-height: 400px; 
+            }
+        /* MENU ACCORDION */
+
+
+
+        .nav-link, .nav-group-button {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            min-height: 45px;
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 11px 13px;
+            border: none;
+            background: transparent;
+            color: var(--secondary);
+            text-decoration: none;
+            font-size: 12pt;
+            font-family: inherit;
+            /* font-weight: 600; */
+            cursor: pointer;
+            text-align: left;
+            white-space: nowrap;
+            border-bottom: 1px solid var(--secondary);
+            margin: 2px;
+            transition: background-color .2s;
+        }
+
+        .nav-label {
+            flex: 1;
+            transition: opacity .10s ease;
+        }
+    
+        .nav-link:not(.active):hover, .nav-group-button:hover {
+            background-color: color-mix(in srgb, var(--primary), white 10%);
+        }
+}
+
+/* MENU FECHADO */
+.sidebar.collapsed {
+    width: var(--sidebar-collapsed);
+        .sidebar-header {
+            justify-content: center;
+            padding: 0;
+            height: 54px;
+        }
+
+        .sidebar-title, .nav-label {
+            opacity: 0;
+            /* display: none; */
+        }
+
+        .sidebar-toggle{
+            left: 20px;
+            transform: rotate(-180deg);
+            top: 15px;
+        }
+
+}
+
+/* MENU FLUTUANTE COM SIDEBAR RECOLHIDA */
+.sidebar-collapsed .nav-group .submenu {
+    position: fixed;
+    left: var(--flyout-left, 82px);
+    top: var(--flyout-top, 100px);
+    width: 220px;
+    max-height: 0;
+
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    overflow-y: auto;
+    /* Use variáveis que existem no seu :root */
+    background: var(--primary);
+    border-radius: 12px;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 300;
+    box-shadow: 5px 5px 15px rgba(0, 0, 0, .35);
+    transition:
+        opacity .2s ease,
+        max-height .25s ease,
+        visibility .2s ease;
+}
+
+    /* SUBMENU ABERTO */
+    .sidebar.collapsed .nav-group.flyout-open .submenu {
+        max-height: calc(100vh - 24px);
+        padding: 10px;
+        opacity: 1;
+        visibility: visible;
+        position: fixed;
+        background-color: var(--primary);
+        border-radius: 15px;
+        width: var(--sidebar-width);
+        left: calc(var(--sidebar-collapsed) + 5px);
+    }
+
+    /* LINKS DO SUBMENU */
+    .sidebar.collapsed .nav-group.flyout-open .submenu .nav-link {
+        display: flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 10px 12px;
+        white-space: nowrap;
+        border-radius: 8px;
+    }
+
+    /* IMPORTANTE: recupera a visibilidade dos textos */
+    .sidebar.collapsed .nav-group.flyout-open .submenu .nav-label {
+        opacity: 1;
+    }
+

@@ -1,0 +1,22 @@
+.category-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.category-chip {
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
+    background: var(--cat-cor, var(--cor-30));
+}
+
+.category-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.category-form .form-actions {
+    justify-content: flex-start;
+}

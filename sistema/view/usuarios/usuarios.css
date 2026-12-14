@@ -1,0 +1,8 @@
+.avatar--user {
+    background: rgba(255, 225, 77, 0.35);
+    border-color: #f0d958;
+}
+
+.data-table tbody tr[hidden] {
+    display: none;
+}

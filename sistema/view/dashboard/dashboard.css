@@ -1,0 +1,29 @@
+.live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 12px;
+    background: var(--superficie);
+    border: 1px solid var(--linha);
+    color: var(--texto-suave);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.live-chip .status-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--cor-10);
+}
+
+.dash-goal {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--linha);
+}
+
+.dash-goal + .quick-link {
+    margin-top: 12px;
+    border-top: 1px solid var(--linha);
+}

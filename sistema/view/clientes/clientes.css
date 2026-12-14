@@ -1,0 +1,8 @@
+.avatar--client {
+    background: #e8eff8;
+    border-color: #cfdff0;
+}
+
+.data-table tbody tr[hidden] {
+    display: none;
+}

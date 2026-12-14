@@ -28,9 +28,11 @@ SQL, PHP e view alinhados enquanto os módulos são refinados.
 1. `tb_treino_grupo_muscular` — `id`, `nome`, `descricao NULL`, `ativo`, `ordem`, timestamps.
 2. `tb_treino_equipamento` — `id`, `nome`, `descricao NULL`, `ativo`, `ordem`, timestamps.
 3. `tb_treino_grupo_equipamento` — `grupo_id`, `equipamento_id`, PK composta. Vínculo N:N usado nos formulários de grupo e equipamento.
-4. `tb_treino_musculo` — `id`, `codigo` (ID do body-muscles, único), `nome`, `grupo_anatomico`, `vista` (`front`/`back`), `ativo`, `ordem`, timestamps. Seed gerado a partir de `MUSCLE_MAP`.
-5. `tb_treino_exercicio` — `id`, `nome`, `grupo_muscular_id NULL`, `equipamento_id NULL`, `carga`, `repeticoes`, `tempo`, `distancia`, `series` (TINYINT(1)), `ativo`, `ordem`, timestamps.
+4. `tb_treino_musculo` — `id`, `codigo` (ID do body-muscles, único), `nome` em português, `grupo_anatomico`, `vista` (`front`/`back`), `ativo`, `ordem`, timestamps. Seed gerado a partir de `MUSCLE_MAP`.
+5. `tb_treino_exercicio` — `id`, `nome`, `grupo_muscular_id NULL` (grupo principal/legado), `equipamento_id NULL`, `carga`, `repeticoes`, `tempo`, `distancia`, `series` (TINYINT(1)), `ativo`, `ordem`, timestamps.
 6. `tb_treino_exercicio_musculo` — `exercicio_id`, `musculo_id`, `papel` (`primario`/`secundario`), `intensidade TINYINT UNSIGNED 0..10`, PK `(exercicio_id, musculo_id)`.
+7. `tb_treino_grupo_musculo` — `grupo_id`, `musculo_id`, PK composta. Vincula o cadastro de grupo muscular aos músculos do body-muscles (pares esquerdo/direito são agrupados na UI; ao selecionar um item os dois IDs são gravados).
+8. `tb_treino_exercicio_grupo` — `exercicio_id`, `grupo_id`, `papel` (`primario`/`secundario`), PK composta. Grupos musculares trabalhados por exercício; a intensidade fica em `tb_treino_exercicio_musculo`.
 
 ### Rotina e execução
 
@@ -74,10 +76,14 @@ usam `INSERT IGNORE` com IDs fixos.
 | `salvar_grupo` / `salvar_equipamento` / `salvar_exercicio` | POST | `{ok, id, mensagem}`. |
 | `excluir_grupo` / `excluir_equipamento` / `excluir_exercicio` | POST | `{ok, mensagem}`. |
 
-Campos POST de `salvar_exercicio`: `id`, `nome`, `grupo_muscular_id`, `equipamento_id`,
-flags `carga`/`repeticoes`/`tempo`/`distancia`/`series`, arrays
-`musculos_primarios[]`, `musculos_secundarios[]`, `intensidades[musculo_id]`.
-`salvar_grupo`/`salvar_equipamento` usam `equipamentos[]` / `grupos_musculares[]`.
+Campos POST de `salvar_exercicio`: `id`, `nome`, `grupo_muscular_id`,
+`equipamento_id`, flags `carga`/`repeticoes`/`tempo`/`distancia`/`series`,
+`usa_grupos=1`, arrays `grupos_primarios[]`, `grupos_secundarios[]` e
+`intensidades[musculo_id]`. Os músculos exibidos/gravados são os vinculados aos
+grupos selecionados em `tb_treino_grupo_musculo`; a API legada
+(`musculos_primarios[]`/`musculos_secundarios[]`) continua aceita como fallback.
+`salvar_grupo` usa `equipamentos[]` e `musculos[]`; `salvar_equipamento` usa
+`grupos_musculares[]`.
 
 ## API — `controle/treino_rotina.php`
 

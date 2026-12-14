@@ -11,27 +11,14 @@ if (!function_exists('exE')) {
 
 $grupos = [];
 $equipamentos = [];
-$musculos = [];
 $erroModal = null;
 
 try {
     $grupos = treinoGrupoListar(false);
     $equipamentos = treinoEquipamentoListar(false);
-    $musculos = treinoMusculoListar(true);
 } catch (Throwable $e) {
     error_log('[Exercicios][Modal] ' . $e->getMessage());
     $erroModal = 'Não foi possível carregar as opções do formulário. Cadastre as tabelas do módulo de treinos.';
-}
-
-$musculosFront = [];
-$musculosBack = [];
-foreach ($musculos as $musculo) {
-    $vista = (string) ($musculo['vista'] ?? 'front');
-    if ($vista === 'back') {
-        $musculosBack[] = $musculo;
-    } else {
-        $musculosFront[] = $musculo;
-    }
 }
 ?>
 <div class="modal-backdrop" id="modalNovoExercicio" aria-hidden="true">
@@ -56,196 +43,177 @@ foreach ($musculos as $musculo) {
                 <?php endif; ?>
 
                 <input type="hidden" name="id" id="exercicioId" value="" />
+                <input type="hidden" name="usa_grupos" value="1" />
 
-                <div class="form-grid">
-                    <div class="field field--full">
-                        <label class="field-label" for="exercicioNome">Nome do exercício</label>
-                        <input class="input" id="exercicioNome" name="nome" type="text" maxlength="120" required placeholder="Ex.: Supino reto" />
+                <div class="ex-form-tabs" role="tablist" aria-label="Etapas do cadastro de exercício">
+                    <button class="ex-form-tab is-active" type="button" role="tab" id="ex-form-tab-basico" aria-selected="true" aria-controls="ex-form-panel-basico" data-ex-form-tab="basico">
+                        <span class="ex-form-tab-step">1</span>
+                        Básico
+                    </button>
+                    <button class="ex-form-tab" type="button" role="tab" id="ex-form-tab-grupos" aria-selected="false" aria-controls="ex-form-panel-grupos" data-ex-form-tab="grupos" tabindex="-1">
+                        <span class="ex-form-tab-step">2</span>
+                        Músculos trabalhados
+                    </button>
+                    <button class="ex-form-tab" type="button" role="tab" id="ex-form-tab-mapa" aria-selected="false" aria-controls="ex-form-panel-mapa" data-ex-form-tab="mapa" tabindex="-1">
+                        <span class="ex-form-tab-step">3</span>
+                        Mapa muscular e intensidade
+                    </button>
+                </div>
+
+                <div class="ex-form-panel is-active" id="ex-form-panel-basico" role="tabpanel" aria-labelledby="ex-form-tab-basico" data-ex-form-panel="basico">
+                    <div class="form-grid">
+                        <div class="field field--full">
+                            <label class="field-label" for="exercicioNome">Nome do exercício</label>
+                            <input class="input" id="exercicioNome" name="nome" type="text" maxlength="120" required placeholder="Ex.: Supino reto" />
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="exercicioGrupo">Grupo muscular principal</label>
+                            <select class="select" id="exercicioGrupo" name="grupo_muscular_id">
+                                <option value="">Selecione</option>
+                                <?php foreach ($grupos as $grupo): ?>
+                                    <option value="<?= (int) ($grupo['id'] ?? 0) ?>"><?= exE($grupo['nome'] ?? '') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <p class="field-hint">Usado como classificação principal do exercício. Você pode marcar outros grupos na aba <strong>Músculos trabalhados</strong>.</p>
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="exercicioEquipamento">Equipamento</label>
+                            <select class="select" id="exercicioEquipamento" name="equipamento_id">
+                                <option value="">Selecione</option>
+                                <?php foreach ($equipamentos as $equipamento): ?>
+                                    <option value="<?= (int) ($equipamento['id'] ?? 0) ?>"><?= exE($equipamento['nome'] ?? '') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                     </div>
 
-                    <div class="field">
-                        <label class="field-label" for="exercicioGrupo">Grupo muscular</label>
-                        <select class="select" id="exercicioGrupo" name="grupo_muscular_id">
-                            <option value="">Selecione</option>
-                            <?php foreach ($grupos as $grupo): ?>
-                                <option value="<?= (int) ($grupo['id'] ?? 0) ?>"><?= exE($grupo['nome'] ?? '') ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+                    <fieldset class="ex-fieldset">
+                        <legend class="ex-fieldset-legend">Características registradas</legend>
+                        <p class="field-hint">Marque o que será acompanhado neste exercício.</p>
+                        <div class="ex-switch-grid ex-char-grid">
+                            <label class="ex-switch-item" for="exercicioCarga">
+                                <span class="ex-switch-label">Carga</span>
+                                <span class="switch">
+                                    <input id="exercicioCarga" name="carga" type="checkbox" value="1" />
+                                    <span class="switch-track" aria-hidden="true"></span>
+                                </span>
+                            </label>
+                            <label class="ex-switch-item" for="exercicioRepeticoes">
+                                <span class="ex-switch-label">Repetições</span>
+                                <span class="switch">
+                                    <input id="exercicioRepeticoes" name="repeticoes" type="checkbox" value="1" checked />
+                                    <span class="switch-track" aria-hidden="true"></span>
+                                </span>
+                            </label>
+                            <label class="ex-switch-item" for="exercicioTempo">
+                                <span class="ex-switch-label">Tempo</span>
+                                <span class="switch">
+                                    <input id="exercicioTempo" name="tempo" type="checkbox" value="1" />
+                                    <span class="switch-track" aria-hidden="true"></span>
+                                </span>
+                            </label>
+                            <label class="ex-switch-item" for="exercicioDistancia">
+                                <span class="ex-switch-label">Distância</span>
+                                <span class="switch">
+                                    <input id="exercicioDistancia" name="distancia" type="checkbox" value="1" />
+                                    <span class="switch-track" aria-hidden="true"></span>
+                                </span>
+                            </label>
+                            <label class="ex-switch-item ex-char-item--full" for="exercicioSeries">
+                                <span class="ex-switch-label">Séries</span>
+                                <span class="switch">
+                                    <input id="exercicioSeries" name="series" type="checkbox" value="1" checked />
+                                    <span class="switch-track" aria-hidden="true"></span>
+                                </span>
+                            </label>
+                        </div>
+                    </fieldset>
+                </div>
 
-                    <div class="field">
-                        <label class="field-label" for="exercicioEquipamento">Equipamento</label>
-                        <select class="select" id="exercicioEquipamento" name="equipamento_id">
-                            <option value="">Selecione</option>
-                            <?php foreach ($equipamentos as $equipamento): ?>
-                                <option value="<?= (int) ($equipamento['id'] ?? 0) ?>"><?= exE($equipamento['nome'] ?? '') ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                <div class="ex-form-panel" id="ex-form-panel-grupos" role="tabpanel" aria-labelledby="ex-form-tab-grupos" data-ex-form-panel="grupos" hidden>
+                    <p class="field-hint">Selecione os grupos musculares trabalhados neste exercício e diferencie entre primário e secundário. Um grupo não pode estar nos dois papéis.</p>
+
+                    <div class="ex-group-role-layout">
+                        <fieldset class="ex-group-role-col">
+                            <legend class="ex-fieldset-legend">Grupos primários</legend>
+                            <div class="ex-check-grid ex-group-role-grid" data-ex-grupos-primarios>
+                                <?php if ($grupos === []): ?>
+                                    <p class="ex-empty ex-empty--inline">Nenhum grupo muscular cadastrado.</p>
+                                <?php else: ?>
+                                    <?php foreach ($grupos as $grupo): ?>
+                                        <?php $gid = (int) ($grupo['id'] ?? 0); ?>
+                                        <label class="ex-check-item" for="exGrupoPrim<?= $gid ?>">
+                                            <input type="checkbox" id="exGrupoPrim<?= $gid ?>" name="grupos_primarios[]" value="<?= $gid ?>" data-ex-grupo-primario="<?= $gid ?>" />
+                                            <span><?= exE($grupo['nome'] ?? '') ?></span>
+                                        </label>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="ex-group-role-col">
+                            <legend class="ex-fieldset-legend">Grupos secundários</legend>
+                            <div class="ex-check-grid ex-group-role-grid" data-ex-grupos-secundarios>
+                                <?php if ($grupos === []): ?>
+                                    <p class="ex-empty ex-empty--inline">Nenhum grupo muscular cadastrado.</p>
+                                <?php else: ?>
+                                    <?php foreach ($grupos as $grupo): ?>
+                                        <?php $gid = (int) ($grupo['id'] ?? 0); ?>
+                                        <label class="ex-check-item" for="exGrupoSec<?= $gid ?>">
+                                            <input type="checkbox" id="exGrupoSec<?= $gid ?>" name="grupos_secundarios[]" value="<?= $gid ?>" data-ex-grupo-secundario="<?= $gid ?>" />
+                                            <span><?= exE($grupo['nome'] ?? '') ?></span>
+                                        </label>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </div>
+                        </fieldset>
                     </div>
                 </div>
 
-                <fieldset class="ex-fieldset">
-                    <legend class="ex-fieldset-legend">Características registradas</legend>
-                    <p class="field-hint">Marque o que será acompanhado neste exercício.</p>
-                    <div class="ex-switch-grid">
-                        <label class="ex-switch-item" for="exercicioCarga">
-                            <span class="ex-switch-label">Carga</span>
-                            <span class="switch">
-                                <input id="exercicioCarga" name="carga" type="checkbox" value="1" />
-                                <span class="switch-track" aria-hidden="true"></span>
-                            </span>
-                        </label>
-                        <label class="ex-switch-item" for="exercicioRepeticoes">
-                            <span class="ex-switch-label">Repetições</span>
-                            <span class="switch">
-                                <input id="exercicioRepeticoes" name="repeticoes" type="checkbox" value="1" checked />
-                                <span class="switch-track" aria-hidden="true"></span>
-                            </span>
-                        </label>
-                        <label class="ex-switch-item" for="exercicioTempo">
-                            <span class="ex-switch-label">Tempo</span>
-                            <span class="switch">
-                                <input id="exercicioTempo" name="tempo" type="checkbox" value="1" />
-                                <span class="switch-track" aria-hidden="true"></span>
-                            </span>
-                        </label>
-                        <label class="ex-switch-item" for="exercicioDistancia">
-                            <span class="ex-switch-label">Distância</span>
-                            <span class="switch">
-                                <input id="exercicioDistancia" name="distancia" type="checkbox" value="1" />
-                                <span class="switch-track" aria-hidden="true"></span>
-                            </span>
-                        </label>
-                        <label class="ex-switch-item" for="exercicioSeries">
-                            <span class="ex-switch-label">Séries</span>
-                            <span class="switch">
-                                <input id="exercicioSeries" name="series" type="checkbox" value="1" checked />
-                                <span class="switch-track" aria-hidden="true"></span>
-                            </span>
-                        </label>
-                    </div>
-                </fieldset>
-
-                <div class="ex-muscle-layout">
-                    <div class="ex-muscle-map-col">
-                        <div class="ex-map-head">
-                            <div>
-                                <h3 class="ex-subtitle">Mapa muscular</h3>
-                                <p class="field-hint">Prévia visual dos músculos selecionados.</p>
-                            </div>
-                            <div class="ex-segmented" role="group" aria-label="Vista do corpo">
-                                <button class="ex-seg-btn is-active" type="button" data-ex-body-view="front" aria-pressed="true">Frente</button>
-                                <button class="ex-seg-btn" type="button" data-ex-body-view="back" aria-pressed="false">Costas</button>
-                            </div>
-                        </div>
-
-                        <div class="ex-body-map" data-ex-body-map aria-label="Mapa corporal interativo">
-                            <div class="ex-map-empty">
-                                <i class="fa fa-male" aria-hidden="true"></i>
-                                <p>O mapa será carregado pelo módulo de JavaScript.</p>
-                            </div>
-                        </div>
-
-                        <div class="ex-map-legend" aria-label="Legenda de intensidade">
-                            <span class="ex-legend-label">Intensidade</span>
-                            <span class="ex-legend-bar" aria-hidden="true"></span>
-                            <span class="ex-legend-scale">
-                                <span>0</span><span>10</span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="ex-muscle-pick-col">
-                        <div class="ex-map-head">
-                            <div>
-                                <h3 class="ex-subtitle">Músculos trabalhados</h3>
-                                <p class="field-hint">Selecione o papel e ajuste a intensidade (0 a 10).</p>
-                            </div>
-                        </div>
-
-                        <div class="ex-role-toggle" role="group" aria-label="Papel ao marcar músculo">
-                            <span class="field-label">Papel ao marcar</span>
-                            <div class="ex-segmented">
-                                <button class="ex-seg-btn is-active" type="button" data-ex-musculo-papel="primario" aria-pressed="true">Primário</button>
-                                <button class="ex-seg-btn" type="button" data-ex-musculo-papel="secundario" aria-pressed="false">Secundário</button>
-                            </div>
-                        </div>
-
-                        <div class="ex-muscle-list" data-ex-musculos-lista>
-                            <?php if ($musculos === []): ?>
-                                <p class="ex-empty ex-empty--inline">Nenhum músculo disponível. Cadastre as tabelas do módulo.</p>
-                            <?php else: ?>
-                                <div class="ex-muscle-group" data-ex-muscle-group="front">
-                                    <p class="ex-muscle-group-title">Frente</p>
-                                    <?php foreach ($musculosFront as $musculo): ?>
-                                        <?php $mid = (int) ($musculo['id'] ?? 0); ?>
-                                        <div class="ex-muscle-item" data-musculo-id="<?= $mid ?>" data-vista="front">
-                                            <label class="ex-muscle-check">
-                                                <input
-                                                    type="checkbox"
-                                                    name="musculos_primarios[]"
-                                                    value="<?= $mid ?>"
-                                                    data-codigo="<?= exE($musculo['codigo'] ?? '') ?>"
-                                                    data-vista="front"
-                                                />
-                                                <span class="ex-muscle-name"><?= exE($musculo['nome'] ?? '') ?></span>
-                                            </label>
-                                            <label class="ex-muscle-intensity">
-                                                <span class="sr-only">Intensidade para <?= exE($musculo['nome'] ?? '') ?></span>
-                                                <input
-                                                    class="input ex-intensity-input"
-                                                    type="number"
-                                                    name="intensidades[<?= $mid ?>]"
-                                                    data-ex-intensidade="<?= $mid ?>"
-                                                    min="0"
-                                                    max="10"
-                                                    step="1"
-                                                    value="0"
-                                                    inputmode="numeric"
-                                                />
-                                            </label>
-                                        </div>
-                                    <?php endforeach; ?>
+                <div class="ex-form-panel" id="ex-form-panel-mapa" role="tabpanel" aria-labelledby="ex-form-tab-mapa" data-ex-form-panel="mapa" hidden>
+                    <div class="ex-muscle-layout">
+                        <div class="ex-muscle-map-col">
+                            <div class="ex-map-head">
+                                <div>
+                                    <h3 class="ex-subtitle">Mapa muscular</h3>
+                                    <p class="field-hint">Prévia visual dos músculos dos grupos selecionados.</p>
                                 </div>
-                                <div class="ex-muscle-group" data-ex-muscle-group="back">
-                                    <p class="ex-muscle-group-title">Costas</p>
-                                    <?php foreach ($musculosBack as $musculo): ?>
-                                        <?php $mid = (int) ($musculo['id'] ?? 0); ?>
-                                        <div class="ex-muscle-item" data-musculo-id="<?= $mid ?>" data-vista="back">
-                                            <label class="ex-muscle-check">
-                                                <input
-                                                    type="checkbox"
-                                                    name="musculos_primarios[]"
-                                                    value="<?= $mid ?>"
-                                                    data-codigo="<?= exE($musculo['codigo'] ?? '') ?>"
-                                                    data-vista="back"
-                                                />
-                                                <span class="ex-muscle-name"><?= exE($musculo['nome'] ?? '') ?></span>
-                                            </label>
-                                            <label class="ex-muscle-intensity">
-                                                <span class="sr-only">Intensidade para <?= exE($musculo['nome'] ?? '') ?></span>
-                                                <input
-                                                    class="input ex-intensity-input"
-                                                    type="number"
-                                                    name="intensidades[<?= $mid ?>]"
-                                                    data-ex-intensidade="<?= $mid ?>"
-                                                    min="0"
-                                                    max="10"
-                                                    step="1"
-                                                    value="0"
-                                                    inputmode="numeric"
-                                                />
-                                            </label>
-                                        </div>
-                                    <?php endforeach; ?>
+                                <div class="ex-segmented" role="group" aria-label="Vista do corpo">
+                                    <button class="ex-seg-btn is-active" type="button" data-ex-body-view="front" aria-pressed="true">Frente</button>
+                                    <button class="ex-seg-btn" type="button" data-ex-body-view="back" aria-pressed="false">Costas</button>
                                 </div>
-                            <?php endif; ?>
+                            </div>
+
+                            <div class="ex-body-map" data-ex-body-map aria-label="Mapa corporal interativo">
+                                <div class="ex-map-empty">
+                                    <i class="fa fa-male" aria-hidden="true"></i>
+                                    <p>O mapa será carregado pelo módulo de JavaScript.</p>
+                                </div>
+                            </div>
+
+                            <div class="ex-map-legend" aria-label="Legenda de intensidade">
+                                <span class="ex-legend-label">Intensidade</span>
+                                <span class="ex-legend-bar" aria-hidden="true"></span>
+                                <span class="ex-legend-scale">
+                                    <span>0</span><span>10</span>
+                                </span>
+                            </div>
                         </div>
-                        <p class="field-hint ex-muscle-hint">
-                            <i class="fa fa-info-circle" aria-hidden="true"></i>
-                            O papel (primário/secundário) é aplicado pelo JavaScript ao marcar. A intensidade alimenta o mapa.
-                        </p>
-                        <input type="hidden" name="musculos_secundarios[]" value="" disabled data-ex-musculo-secundario-template aria-hidden="true" />
+
+                        <div class="ex-muscle-pick-col">
+                            <div class="ex-map-head">
+                                <div>
+                                    <h3 class="ex-subtitle">Intensidade por músculo</h3>
+                                    <p class="field-hint">Os músculos abaixo seguem os grupos selecionados na aba <strong>Músculos trabalhados</strong>. Ajuste a intensidade de 0 a 10.</p>
+                                </div>
+                            </div>
+
+                            <div class="ex-muscle-list" data-ex-musculos-lista>
+                                <p class="ex-empty ex-empty--inline">Selecione grupos musculares na aba <strong>Músculos trabalhados</strong> para definir a intensidade por músculo.</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

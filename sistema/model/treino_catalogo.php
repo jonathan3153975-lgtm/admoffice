@@ -82,6 +82,46 @@ if (!function_exists('treinoCatalogoNormalizarIds')) {
     }
 }
 
+if (!function_exists('treinoGrupoMapearMusculosPorGrupo')) {
+    /**
+     * @param int[] $grupoIds
+     * @return array<int, int[]>
+     */
+    function treinoGrupoMapearMusculosPorGrupo(array $grupoIds): array
+    {
+        $ids = treinoCatalogoNormalizarIds($grupoIds);
+        if ($ids === []) {
+            return [];
+        }
+        $placeholders = [];
+        $params = [];
+        foreach ($ids as $i => $id) {
+            $ph = ':g' . $i;
+            $placeholders[] = $ph;
+            $params[$ph] = $id;
+        }
+        $stmt = db()->prepare(
+            'SELECT grupo_id, musculo_id
+               FROM tb_treino_grupo_musculo
+              WHERE grupo_id IN (' . implode(', ', $placeholders) . ')
+              ORDER BY grupo_id ASC, musculo_id ASC'
+        );
+        foreach ($params as $ph => $id) {
+            $stmt->bindValue($ph, $id, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+        $mapa = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $gid = (int) $row['grupo_id'];
+            if (!isset($mapa[$gid])) {
+                $mapa[$gid] = [];
+            }
+            $mapa[$gid][] = (int) $row['musculo_id'];
+        }
+        return $mapa;
+    }
+}
+
 if (!function_exists('treinoGrupoListar')) {
     function treinoGrupoListar(bool $ativoSo = false): array
     {
@@ -95,14 +135,18 @@ if (!function_exists('treinoGrupoListar')) {
         $stmt = db()->prepare($sql);
         $stmt->execute();
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $ids = array_map(static fn(array $r): int => (int) $r['id'], $rows);
+        $musculosMapa = treinoGrupoMapearMusculosPorGrupo($ids);
 
-        return array_map(static function (array $row): array {
+        return array_map(static function (array $row) use ($musculosMapa): array {
+            $id = (int) $row['id'];
             return [
-                'id' => (int) $row['id'],
+                'id' => $id,
                 'nome' => (string) $row['nome'],
                 'descricao' => $row['descricao'] !== null ? (string) $row['descricao'] : null,
                 'ativo' => ((int) $row['ativo'] === 1) ? 1 : 0,
                 'ordem' => (int) $row['ordem'],
+                'musculos' => $musculosMapa[$id] ?? [],
             ];
         }, $rows);
     }
@@ -133,6 +177,7 @@ if (!function_exists('treinoGrupoBuscar')) {
         $stmtEq->bindValue(':grupo_id', $id, PDO::PARAM_INT);
         $stmtEq->execute();
         $equipamentos = array_map(static fn($v): int => (int) $v, $stmtEq->fetchAll(PDO::FETCH_COLUMN));
+        $musculosMapa = treinoGrupoMapearMusculosPorGrupo([$id]);
 
         return [
             'id' => (int) $row['id'],
@@ -141,6 +186,7 @@ if (!function_exists('treinoGrupoBuscar')) {
             'ativo' => ((int) $row['ativo'] === 1) ? 1 : 0,
             'ordem' => (int) $row['ordem'],
             'equipamentos' => $equipamentos,
+            'musculos' => $musculosMapa[$id] ?? [],
         ];
     }
 }
@@ -171,6 +217,32 @@ if (!function_exists('treinoGrupoSincronizarEquipamentos')) {
     }
 }
 
+if (!function_exists('treinoGrupoSincronizarMusculos')) {
+    /**
+     * @param int[] $musculoIds
+     */
+    function treinoGrupoSincronizarMusculos(PDO $pdo, int $grupoId, array $musculoIds): void
+    {
+        $stmtDel = $pdo->prepare('DELETE FROM tb_treino_grupo_musculo WHERE grupo_id = :grupo_id');
+        $stmtDel->bindValue(':grupo_id', $grupoId, PDO::PARAM_INT);
+        $stmtDel->execute();
+
+        if ($musculoIds === []) {
+            return;
+        }
+
+        $stmtIns = $pdo->prepare(
+            'INSERT INTO tb_treino_grupo_musculo (grupo_id, musculo_id)
+             VALUES (:grupo_id, :musculo_id)'
+        );
+        foreach ($musculoIds as $musculoId) {
+            $stmtIns->bindValue(':grupo_id', $grupoId, PDO::PARAM_INT);
+            $stmtIns->bindValue(':musculo_id', $musculoId, PDO::PARAM_INT);
+            $stmtIns->execute();
+        }
+    }
+}
+
 if (!function_exists('treinoGrupoCriar')) {
     function treinoGrupoCriar(array $dados): int
     {
@@ -190,6 +262,8 @@ if (!function_exists('treinoGrupoCriar')) {
             $id = (int) $pdo->lastInsertId();
             $equipamentos = treinoCatalogoNormalizarIds($dados['equipamentos'] ?? []);
             treinoGrupoSincronizarEquipamentos($pdo, $id, $equipamentos);
+            $musculos = treinoCatalogoNormalizarIds($dados['musculos'] ?? []);
+            treinoGrupoSincronizarMusculos($pdo, $id, $musculos);
 
             $pdo->commit();
             return $id;
@@ -225,6 +299,8 @@ if (!function_exists('treinoGrupoAtualizar')) {
 
             $equipamentos = treinoCatalogoNormalizarIds($dados['equipamentos'] ?? []);
             treinoGrupoSincronizarEquipamentos($pdo, $id, $equipamentos);
+            $musculos = treinoCatalogoNormalizarIds($dados['musculos'] ?? []);
+            treinoGrupoSincronizarMusculos($pdo, $id, $musculos);
 
             $pdo->commit();
             return true;
@@ -248,12 +324,22 @@ if (!function_exists('treinoGrupoExcluir')) {
         if ((int) $stmtRef->fetchColumn() > 0) {
             throw new RuntimeException('Não é possível excluir: existem exercícios vinculados a este grupo muscular.');
         }
+        $stmtRef2 = $pdo->prepare('SELECT COUNT(*) FROM tb_treino_exercicio_grupo WHERE grupo_id = :id');
+        $stmtRef2->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmtRef2->execute();
+        if ((int) $stmtRef2->fetchColumn() > 0) {
+            throw new RuntimeException('Não é possível excluir: existem exercícios vinculados a este grupo muscular.');
+        }
 
         $pdo->beginTransaction();
         try {
             $stmtV = $pdo->prepare('DELETE FROM tb_treino_grupo_equipamento WHERE grupo_id = :id');
             $stmtV->bindValue(':id', $id, PDO::PARAM_INT);
             $stmtV->execute();
+
+            $stmtM = $pdo->prepare('DELETE FROM tb_treino_grupo_musculo WHERE grupo_id = :id');
+            $stmtM->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmtM->execute();
 
             $stmt = $pdo->prepare('DELETE FROM tb_treino_grupo_muscular WHERE id = :id');
             $stmt->bindValue(':id', $id, PDO::PARAM_INT);
@@ -458,6 +544,39 @@ if (!function_exists('treinoEquipamentoExcluir')) {
     }
 }
 
+if (!function_exists('treinoMusculoCodigoBase')) {
+    function treinoMusculoCodigoBase(string $codigo): string
+    {
+        return (string) preg_replace('/-(?:left|right)$/', '', $codigo);
+    }
+}
+
+if (!function_exists('treinoMusculoNomeBase')) {
+    function treinoMusculoNomeBase(string $nome): string
+    {
+        $base = preg_replace(
+            '/\s+(?:esquerdo|esquerda|esquerdos|esquerdas|direito|direita|direitos|direitas)(?=\s|$|\()/iu',
+            '',
+            $nome
+        );
+        $base = preg_replace('/\s{2,}/u', ' ', (string) $base);
+        return trim((string) $base);
+    }
+}
+
+if (!function_exists('treinoMusculoLado')) {
+    function treinoMusculoLado(string $codigo): ?string
+    {
+        if (str_ends_with($codigo, '-left')) {
+            return 'left';
+        }
+        if (str_ends_with($codigo, '-right')) {
+            return 'right';
+        }
+        return null;
+    }
+}
+
 if (!function_exists('treinoMusculoListar')) {
     function treinoMusculoListar(bool $ativoSo = true): array
     {
@@ -473,16 +592,51 @@ if (!function_exists('treinoMusculoListar')) {
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static function (array $row): array {
+            $codigo = (string) $row['codigo'];
+            $nome = (string) $row['nome'];
             return [
                 'id' => (int) $row['id'],
-                'codigo' => (string) $row['codigo'],
-                'nome' => (string) $row['nome'],
+                'codigo' => $codigo,
+                'codigo_base' => treinoMusculoCodigoBase($codigo),
+                'nome' => $nome,
+                'nome_base' => treinoMusculoNomeBase($nome),
+                'lado' => treinoMusculoLado($codigo),
                 'grupo_anatomico' => (string) $row['grupo_anatomico'],
                 'vista' => (string) $row['vista'],
                 'ativo' => ((int) $row['ativo'] === 1) ? 1 : 0,
                 'ordem' => (int) $row['ordem'],
             ];
         }, $rows);
+    }
+}
+
+if (!function_exists('treinoMusculoAgrupar')) {
+    /**
+     * Agrupa músculos similares de esquerda/direita em um único item.
+     *
+     * @param array<int, array<string, mixed>> $musculos
+     * @return array<int, array{codigo_base:string,nome_base:string,vista:string,musculos:array<int,array<string,mixed>>}>
+     */
+    function treinoMusculoAgrupar(array $musculos): array
+    {
+        $grupos = [];
+        foreach ($musculos as $m) {
+            $codigo = (string) ($m['codigo'] ?? '');
+            if ($codigo === '') {
+                continue;
+            }
+            $base = (string) ($m['codigo_base'] ?? treinoMusculoCodigoBase($codigo));
+            if (!isset($grupos[$base])) {
+                $grupos[$base] = [
+                    'codigo_base' => $base,
+                    'nome_base' => (string) ($m['nome_base'] ?? treinoMusculoNomeBase((string) ($m['nome'] ?? ''))),
+                    'vista' => (string) ($m['vista'] ?? 'front'),
+                    'musculos' => [],
+                ];
+            }
+            $grupos[$base]['musculos'][] = $m;
+        }
+        return array_values($grupos);
     }
 }
 
@@ -550,6 +704,53 @@ if (!function_exists('treinoExercicioMapearMusculosPorExercicio')) {
     }
 }
 
+if (!function_exists('treinoExercicioMapearGruposPorExercicio')) {
+    /**
+     * @param int[] $exercicioIds
+     * @return array<int, array<int, array{id:int,nome:string,papel:string}>>
+     */
+    function treinoExercicioMapearGruposPorExercicio(array $exercicioIds): array
+    {
+        $ids = treinoCatalogoNormalizarIds($exercicioIds);
+        if ($ids === []) {
+            return [];
+        }
+        $placeholders = [];
+        $params = [];
+        foreach ($ids as $i => $id) {
+            $ph = ':ex' . $i;
+            $placeholders[] = $ph;
+            $params[$ph] = $id;
+        }
+        $stmt = db()->prepare(
+            'SELECT eg.exercicio_id, eg.grupo_id, eg.papel, g.nome
+               FROM tb_treino_exercicio_grupo eg
+               INNER JOIN tb_treino_grupo_muscular g ON g.id = eg.grupo_id
+              WHERE eg.exercicio_id IN (' . implode(', ', $placeholders) . ')
+              ORDER BY eg.exercicio_id ASC,
+                       CASE WHEN eg.papel = "primario" THEN 0 ELSE 1 END ASC,
+                       g.ordem ASC, g.nome ASC, g.id ASC'
+        );
+        foreach ($params as $ph => $id) {
+            $stmt->bindValue($ph, $id, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+        $mapa = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $exId = (int) $row['exercicio_id'];
+            if (!isset($mapa[$exId])) {
+                $mapa[$exId] = [];
+            }
+            $mapa[$exId][] = [
+                'id' => (int) $row['grupo_id'],
+                'nome' => (string) $row['nome'],
+                'papel' => (string) $row['papel'],
+            ];
+        }
+        return $mapa;
+    }
+}
+
 if (!function_exists('treinoExercicioListar')) {
     function treinoExercicioListar(array $filtros = []): array
     {
@@ -558,8 +759,12 @@ if (!function_exists('treinoExercicioListar')) {
 
         $grupoId = treinoCatalogoNormalizarId($filtros['grupo_id'] ?? null);
         if ($grupoId !== null) {
-            $where[] = 'e.grupo_muscular_id = :grupo_id';
-            $params[':grupo_id'] = [$grupoId, PDO::PARAM_INT];
+            $where[] = '(e.grupo_muscular_id = :grupo_id_legado OR EXISTS (
+                            SELECT 1 FROM tb_treino_exercicio_grupo eg
+                             WHERE eg.exercicio_id = e.id AND eg.grupo_id = :grupo_id_eg
+                        ))';
+            $params[':grupo_id_legado'] = [$grupoId, PDO::PARAM_INT];
+            $params[':grupo_id_eg'] = [$grupoId, PDO::PARAM_INT];
         }
 
         $equipamentoId = treinoCatalogoNormalizarId($filtros['equipamento_id'] ?? null);
@@ -621,10 +826,28 @@ if (!function_exists('treinoExercicioListar')) {
 
         $ids = array_map(static fn(array $r): int => (int) $r['id'], $rows);
         $musculosMapa = treinoExercicioMapearMusculosPorExercicio($ids);
+        $gruposMapa = treinoExercicioMapearGruposPorExercicio($ids);
 
         $resultado = [];
         foreach ($rows as $row) {
             $id = (int) $row['id'];
+            $grupos = $gruposMapa[$id] ?? [];
+            if ($grupos === [] && $row['grupo_muscular_id'] !== null) {
+                $grupos[] = [
+                    'id' => (int) $row['grupo_muscular_id'],
+                    'nome' => $row['grupo_nome'] !== null ? (string) $row['grupo_nome'] : '',
+                    'papel' => 'primario',
+                ];
+            }
+            $gruposPrimarios = [];
+            $gruposSecundarios = [];
+            foreach ($grupos as $gr) {
+                if (($gr['papel'] ?? '') === 'secundario') {
+                    $gruposSecundarios[] = (int) $gr['id'];
+                } else {
+                    $gruposPrimarios[] = (int) $gr['id'];
+                }
+            }
             $resultado[] = [
                 'id' => $id,
                 'nome' => (string) $row['nome'],
@@ -639,6 +862,9 @@ if (!function_exists('treinoExercicioListar')) {
                 'series' => ((int) $row['series'] === 1) ? 1 : 0,
                 'ativo' => ((int) $row['ativo'] === 1) ? 1 : 0,
                 'ordem' => (int) $row['ordem'],
+                'grupos' => $grupos,
+                'grupos_primarios' => $gruposPrimarios,
+                'grupos_secundarios' => $gruposSecundarios,
                 'musculos' => $musculosMapa[$id] ?? [],
             ];
         }
@@ -683,6 +909,25 @@ if (!function_exists('treinoExercicioBuscar')) {
             }
         }
 
+        $gruposMapa = treinoExercicioMapearGruposPorExercicio([$id]);
+        $grupos = $gruposMapa[$id] ?? [];
+        if ($grupos === [] && $row['grupo_muscular_id'] !== null) {
+            $grupos[] = [
+                'id' => (int) $row['grupo_muscular_id'],
+                'nome' => $row['grupo_nome'] !== null ? (string) $row['grupo_nome'] : '',
+                'papel' => 'primario',
+            ];
+        }
+        $gruposPrimarios = [];
+        $gruposSecundarios = [];
+        foreach ($grupos as $gr) {
+            if (($gr['papel'] ?? '') === 'secundario') {
+                $gruposSecundarios[] = (int) $gr['id'];
+            } else {
+                $gruposPrimarios[] = (int) $gr['id'];
+            }
+        }
+
         return [
             'id' => (int) $row['id'],
             'nome' => (string) $row['nome'],
@@ -697,6 +942,9 @@ if (!function_exists('treinoExercicioBuscar')) {
             'series' => ((int) $row['series'] === 1) ? 1 : 0,
             'ativo' => ((int) $row['ativo'] === 1) ? 1 : 0,
             'ordem' => (int) $row['ordem'],
+            'grupos' => $grupos,
+            'grupos_primarios' => $gruposPrimarios,
+            'grupos_secundarios' => $gruposSecundarios,
             'musculos' => $musculos,
             'musculos_primarios' => $primarios,
             'musculos_secundarios' => $secundarios,
@@ -763,6 +1011,73 @@ if (!function_exists('treinoExercicioNormalizarMusculos')) {
     }
 }
 
+if (!function_exists('treinoExercicioNormalizarGrupos')) {
+    /**
+     * @return array<int, array{grupo_id:int,papel:string}>
+     */
+    function treinoExercicioNormalizarGrupos(array $dados): array
+    {
+        $grupos = [];
+
+        if (isset($dados['grupos']) && is_array($dados['grupos'])) {
+            foreach ($dados['grupos'] as $item) {
+                if (!is_array($item)) {
+                    $item = ['grupo_id' => $item, 'papel' => 'primario'];
+                }
+                $grupoId = treinoCatalogoNormalizarId($item['grupo_id'] ?? $item['id'] ?? null);
+                if ($grupoId === null) {
+                    continue;
+                }
+                $papel = (string) ($item['papel'] ?? 'primario');
+                if ($papel !== 'primario' && $papel !== 'secundario') {
+                    $papel = 'primario';
+                }
+                if (isset($grupos[$grupoId])) {
+                    if ($papel === 'primario') {
+                        $grupos[$grupoId]['papel'] = 'primario';
+                    }
+                    continue;
+                }
+                $grupos[$grupoId] = ['grupo_id' => $grupoId, 'papel' => $papel];
+            }
+            return array_values($grupos);
+        }
+
+        $legado = treinoCatalogoNormalizarId($dados['grupo_muscular_id'] ?? null);
+        if ($legado !== null) {
+            return [['grupo_id' => $legado, 'papel' => 'primario']];
+        }
+        return [];
+    }
+}
+
+if (!function_exists('treinoExercicioSincronizarGrupos')) {
+    /**
+     * @param array<int, array{grupo_id:int,papel:string}> $grupos
+     */
+    function treinoExercicioSincronizarGrupos(PDO $pdo, int $exercicioId, array $grupos): void
+    {
+        $stmtDel = $pdo->prepare('DELETE FROM tb_treino_exercicio_grupo WHERE exercicio_id = :exercicio_id');
+        $stmtDel->bindValue(':exercicio_id', $exercicioId, PDO::PARAM_INT);
+        $stmtDel->execute();
+
+        if ($grupos === []) {
+            return;
+        }
+
+        $stmtIns = $pdo->prepare(
+            'INSERT INTO tb_treino_exercicio_grupo (exercicio_id, grupo_id, papel)
+             VALUES (:exercicio_id, :grupo_id, :papel)'
+        );
+        foreach ($grupos as $g) {
+            $stmtIns->bindValue(':exercicio_id', $exercicioId, PDO::PARAM_INT);
+            $stmtIns->bindValue(':grupo_id', (int) $g['grupo_id'], PDO::PARAM_INT);
+            $stmtIns->bindValue(':papel', (string) $g['papel'], PDO::PARAM_STR);
+            $stmtIns->execute();
+        }
+    }
+}
+
 if (!function_exists('treinoExercicioSincronizarMusculos')) {
     /**
      * @param array<int, array{musculo_id:int,papel:string,intensidade:int}> $musculos
@@ -797,6 +1112,18 @@ if (!function_exists('treinoExercicioCriar')) {
         $pdo = db();
         $pdo->beginTransaction();
         try {
+            $grupos = treinoExercicioNormalizarGrupos($dados);
+            $grupoPrincipal = treinoCatalogoNormalizarId($dados['grupo_muscular_id'] ?? null);
+            if ($grupoPrincipal === null && $grupos !== []) {
+                $grupoPrincipal = (int) $grupos[0]['grupo_id'];
+                foreach ($grupos as $g) {
+                    if (($g['papel'] ?? '') === 'primario') {
+                        $grupoPrincipal = (int) $g['grupo_id'];
+                        break;
+                    }
+                }
+            }
+
             $stmt = $pdo->prepare(
                 'INSERT INTO tb_treino_exercicio
                     (nome, grupo_muscular_id, equipamento_id, carga, repeticoes, tempo, distancia, series, ativo, ordem)
@@ -804,7 +1131,7 @@ if (!function_exists('treinoExercicioCriar')) {
                     (:nome, :grupo_muscular_id, :equipamento_id, :carga, :repeticoes, :tempo, :distancia, :series, :ativo, :ordem)'
             );
             $stmt->bindValue(':nome', (string) $dados['nome'], PDO::PARAM_STR);
-            treinoCatalogoBindValor($stmt, ':grupo_muscular_id', treinoCatalogoNormalizarId($dados['grupo_muscular_id'] ?? null));
+            treinoCatalogoBindValor($stmt, ':grupo_muscular_id', $grupoPrincipal);
             treinoCatalogoBindValor($stmt, ':equipamento_id', treinoCatalogoNormalizarId($dados['equipamento_id'] ?? null));
             $stmt->bindValue(':carga', treinoCatalogoNormalizarBool($dados['carga'] ?? 0, 0), PDO::PARAM_INT);
             $stmt->bindValue(':repeticoes', treinoCatalogoNormalizarBool($dados['repeticoes'] ?? 0, 0), PDO::PARAM_INT);
@@ -816,6 +1143,7 @@ if (!function_exists('treinoExercicioCriar')) {
             $stmt->execute();
 
             $id = (int) $pdo->lastInsertId();
+            treinoExercicioSincronizarGrupos($pdo, $id, $grupos);
             $musculos = treinoExercicioNormalizarMusculos($dados);
             treinoExercicioSincronizarMusculos($pdo, $id, $musculos);
 
@@ -836,6 +1164,18 @@ if (!function_exists('treinoExercicioAtualizar')) {
         $pdo = db();
         $pdo->beginTransaction();
         try {
+            $grupos = treinoExercicioNormalizarGrupos($dados);
+            $grupoPrincipal = treinoCatalogoNormalizarId($dados['grupo_muscular_id'] ?? null);
+            if ($grupoPrincipal === null && $grupos !== []) {
+                $grupoPrincipal = (int) $grupos[0]['grupo_id'];
+                foreach ($grupos as $g) {
+                    if (($g['papel'] ?? '') === 'primario') {
+                        $grupoPrincipal = (int) $g['grupo_id'];
+                        break;
+                    }
+                }
+            }
+
             $stmt = $pdo->prepare(
                 'UPDATE tb_treino_exercicio
                     SET nome = :nome,
@@ -851,7 +1191,7 @@ if (!function_exists('treinoExercicioAtualizar')) {
                   WHERE id = :id'
             );
             $stmt->bindValue(':nome', (string) $dados['nome'], PDO::PARAM_STR);
-            treinoCatalogoBindValor($stmt, ':grupo_muscular_id', treinoCatalogoNormalizarId($dados['grupo_muscular_id'] ?? null));
+            treinoCatalogoBindValor($stmt, ':grupo_muscular_id', $grupoPrincipal);
             treinoCatalogoBindValor($stmt, ':equipamento_id', treinoCatalogoNormalizarId($dados['equipamento_id'] ?? null));
             $stmt->bindValue(':carga', treinoCatalogoNormalizarBool($dados['carga'] ?? 0, 0), PDO::PARAM_INT);
             $stmt->bindValue(':repeticoes', treinoCatalogoNormalizarBool($dados['repeticoes'] ?? 0, 0), PDO::PARAM_INT);
@@ -863,6 +1203,7 @@ if (!function_exists('treinoExercicioAtualizar')) {
             $stmt->bindValue(':id', $id, PDO::PARAM_INT);
             $stmt->execute();
 
+            treinoExercicioSincronizarGrupos($pdo, $id, $grupos);
             $musculos = treinoExercicioNormalizarMusculos($dados);
             treinoExercicioSincronizarMusculos($pdo, $id, $musculos);
 
@@ -897,6 +1238,10 @@ if (!function_exists('treinoExercicioExcluir')) {
 
         $pdo->beginTransaction();
         try {
+            $stmtG = $pdo->prepare('DELETE FROM tb_treino_exercicio_grupo WHERE exercicio_id = :id');
+            $stmtG->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmtG->execute();
+
             $stmtM = $pdo->prepare('DELETE FROM tb_treino_exercicio_musculo WHERE exercicio_id = :id');
             $stmtM->bindValue(':id', $id, PDO::PARAM_INT);
             $stmtM->execute();
@@ -929,9 +1274,10 @@ if (!function_exists('treinoOpcoesFiltro')) {
                  WHERE g.ativo = 1
                    AND EXISTS (
                        SELECT 1
-                       FROM tb_treino_exercicio e
-                       WHERE e.grupo_muscular_id = g.id
-                         AND e.equipamento_id = :equipamento_id
+                         FROM tb_treino_exercicio_grupo eg
+                         INNER JOIN tb_treino_exercicio e ON e.id = eg.exercicio_id
+                        WHERE eg.grupo_id = g.id
+                          AND e.equipamento_id = :equipamento_id
                    )
                  ORDER BY g.ordem ASC, g.nome ASC, g.id ASC'
             );
@@ -957,9 +1303,10 @@ if (!function_exists('treinoOpcoesFiltro')) {
                  WHERE eq.ativo = 1
                    AND EXISTS (
                        SELECT 1
-                       FROM tb_treino_exercicio e
-                       WHERE e.equipamento_id = eq.id
-                         AND e.grupo_muscular_id = :grupo_id
+                         FROM tb_treino_exercicio_grupo eg
+                         INNER JOIN tb_treino_exercicio e ON e.id = eg.exercicio_id
+                        WHERE eg.grupo_id = :grupo_id
+                          AND e.equipamento_id = eq.id
                    )
                  ORDER BY eq.ordem ASC, eq.nome ASC, eq.id ASC'
             );
@@ -977,13 +1324,18 @@ if (!function_exists('treinoOpcoesFiltro')) {
             $equipRows = $stmtEq->fetchAll(PDO::FETCH_ASSOC);
         }
 
-        $grupos = array_map(static function (array $row): array {
+        $grupoIds = array_map(static fn(array $r): int => (int) $r['id'], $gruposRows);
+        $gruposMusculosMapa = treinoGrupoMapearMusculosPorGrupo($grupoIds);
+
+        $grupos = array_map(static function (array $row) use ($gruposMusculosMapa): array {
+            $id = (int) $row['id'];
             return [
-                'id' => (int) $row['id'],
+                'id' => $id,
                 'nome' => (string) $row['nome'],
                 'descricao' => $row['descricao'] !== null ? (string) $row['descricao'] : null,
                 'ativo' => ((int) $row['ativo'] === 1) ? 1 : 0,
                 'ordem' => (int) $row['ordem'],
+                'musculos' => $gruposMusculosMapa[$id] ?? [],
             ];
         }, $gruposRows);
 
@@ -996,6 +1348,46 @@ if (!function_exists('treinoOpcoesFiltro')) {
                 'ordem' => (int) $row['ordem'],
             ];
         }, $equipRows);
+
+        // Listas completas para formulários (independentes dos filtros da listagem).
+        $stmtTodosGrupos = $pdo->prepare(
+            'SELECT id, nome, descricao, ativo, ordem
+               FROM tb_treino_grupo_muscular
+              WHERE ativo = 1
+              ORDER BY ordem ASC, nome ASC, id ASC'
+        );
+        $stmtTodosGrupos->execute();
+        $todosGruposRows = $stmtTodosGrupos->fetchAll(PDO::FETCH_ASSOC);
+        $todosGruposIds = array_map(static fn(array $r): int => (int) $r['id'], $todosGruposRows);
+        $todosGruposMusculos = treinoGrupoMapearMusculosPorGrupo($todosGruposIds);
+        $todosGrupos = array_map(static function (array $row) use ($todosGruposMusculos): array {
+            $id = (int) $row['id'];
+            return [
+                'id' => $id,
+                'nome' => (string) $row['nome'],
+                'descricao' => $row['descricao'] !== null ? (string) $row['descricao'] : null,
+                'ativo' => ((int) $row['ativo'] === 1) ? 1 : 0,
+                'ordem' => (int) $row['ordem'],
+                'musculos' => $todosGruposMusculos[$id] ?? [],
+            ];
+        }, $todosGruposRows);
+
+        $stmtTodosEquip = $pdo->prepare(
+            'SELECT id, nome, descricao, ativo, ordem
+               FROM tb_treino_equipamento
+              WHERE ativo = 1
+              ORDER BY ordem ASC, nome ASC, id ASC'
+        );
+        $stmtTodosEquip->execute();
+        $todosEquipamentos = array_map(static function (array $row): array {
+            return [
+                'id' => (int) $row['id'],
+                'nome' => (string) $row['nome'],
+                'descricao' => $row['descricao'] !== null ? (string) $row['descricao'] : null,
+                'ativo' => ((int) $row['ativo'] === 1) ? 1 : 0,
+                'ordem' => (int) $row['ordem'],
+            ];
+        }, $stmtTodosEquip->fetchAll(PDO::FETCH_ASSOC));
 
         $musculos = treinoMusculoListar(true);
 
@@ -1033,13 +1425,31 @@ if (!function_exists('treinoOpcoesFiltro')) {
             $vinculosEquipamento[(string) $eid] = array_values(array_unique(array_map('intval', $gids)));
         }
 
+        $stmtVM = $pdo->prepare(
+            'SELECT grupo_id, musculo_id
+               FROM tb_treino_grupo_musculo
+              ORDER BY grupo_id ASC, musculo_id ASC'
+        );
+        $stmtVM->execute();
+        $grupoParaMusculos = [];
+        foreach ($stmtVM->fetchAll(PDO::FETCH_ASSOC) as $vm) {
+            $gid = (string) ((int) $vm['grupo_id']);
+            if (!isset($grupoParaMusculos[$gid])) {
+                $grupoParaMusculos[$gid] = [];
+            }
+            $grupoParaMusculos[$gid][] = (int) $vm['musculo_id'];
+        }
+
         return [
             'grupos' => $grupos,
             'equipamentos' => $equipamentos,
+            'todos_grupos' => $todosGrupos,
+            'todos_equipamentos' => $todosEquipamentos,
             'musculos' => $musculos,
             'vinculos' => [
                 'grupo_para_equipamentos' => $vinculosGrupo,
                 'equipamento_para_grupos' => $vinculosEquipamento,
+                'grupo_para_musculos' => $grupoParaMusculos,
             ],
         ];
     }

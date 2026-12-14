@@ -165,6 +165,19 @@ function tcValidarGruposIds(array $ids): void
 
 /**
  * @param int[] $ids
+ */
+function tcValidarMusculosIds(array $ids): void
+{
+    $mapa = tcMapaMusculosExistentes($ids);
+    foreach ($ids as $id) {
+        if (!isset($mapa[$id])) {
+            tcFalhar('Músculo vinculado inválido (ID ' . $id . ').', 422);
+        }
+    }
+}
+
+/**
+ * @param int[] $ids
  * @return array<int,true>
  */
 function tcMapaMusculosExistentes(array $ids): array
@@ -268,6 +281,8 @@ try {
             'ok' => true,
             'grupos' => $opcoes['grupos'],
             'equipamentos' => $opcoes['equipamentos'],
+            'todos_grupos' => $opcoes['todos_grupos'] ?? $opcoes['grupos'],
+            'todos_equipamentos' => $opcoes['todos_equipamentos'] ?? $opcoes['equipamentos'],
             'musculos' => $opcoes['musculos'],
             'vinculos' => $opcoes['vinculos'],
         ]);
@@ -323,6 +338,8 @@ try {
         $ordem = tcLerOrdem($_POST['ordem'] ?? null);
         $equipamentos = tcLerIdsArray($_POST['equipamentos'] ?? []);
         tcValidarEquipamentosIds($equipamentos);
+        $musculosGrupo = tcLerIdsArray($_POST['musculos'] ?? []);
+        tcValidarMusculosIds($musculosGrupo);
 
         $dados = [
             'nome' => $nome,
@@ -330,6 +347,7 @@ try {
             'ativo' => $ativo,
             'ordem' => $ordem,
             'equipamentos' => $equipamentos,
+            'musculos' => $musculosGrupo,
         ];
 
         if ($id > 0) {
@@ -395,21 +413,93 @@ try {
         $ativo = tcLerFlagOpcional($_POST['ativo'] ?? null, 'ativo', 1);
         $ordem = tcLerOrdem($_POST['ordem'] ?? null);
 
-        $musculos = tcLerMusculosExercicio();
+        $usaGruposNovo = isset($_POST['usa_grupos']) && (string) $_POST['usa_grupos'] === '1';
 
-        $dados = [
-            'nome' => $nome,
-            'grupo_muscular_id' => $grupoMuscularId,
-            'equipamento_id' => $equipamentoId,
-            'carga' => $carga,
-            'repeticoes' => $repeticoes,
-            'tempo' => $tempo,
-            'distancia' => $distancia,
-            'series' => $series,
-            'ativo' => $ativo,
-            'ordem' => $ordem,
-            'musculos' => $musculos,
-        ];
+        if ($usaGruposNovo) {
+            $gruposPrimarios = tcLerIdsArray($_POST['grupos_primarios'] ?? []);
+            $gruposSecundarios = tcLerIdsArray($_POST['grupos_secundarios'] ?? []);
+
+            if ($grupoMuscularId !== null
+                && !in_array($grupoMuscularId, $gruposPrimarios, true)
+                && !in_array($grupoMuscularId, $gruposSecundarios, true)) {
+                $gruposPrimarios[] = $grupoMuscularId;
+            }
+            $intersecaoGrupos = array_intersect($gruposPrimarios, $gruposSecundarios);
+            if ($intersecaoGrupos !== []) {
+                tcFalhar('Um grupo muscular não pode ser primário e secundário ao mesmo tempo.', 422);
+            }
+            $todosGrupos = array_values(array_unique(array_merge($gruposPrimarios, $gruposSecundarios)));
+            tcValidarGruposIds($todosGrupos);
+
+            $gruposPayload = [];
+            foreach ($gruposPrimarios as $gid) {
+                $gruposPayload[] = ['grupo_id' => $gid, 'papel' => 'primario'];
+            }
+            foreach ($gruposSecundarios as $gid) {
+                $gruposPayload[] = ['grupo_id' => $gid, 'papel' => 'secundario'];
+            }
+
+            $mapaGrupoMusculos = treinoGrupoMapearMusculosPorGrupo($todosGrupos);
+            $musculosPorId = [];
+            foreach ($gruposPrimarios as $gid) {
+                foreach ($mapaGrupoMusculos[$gid] ?? [] as $mid) {
+                    $musculosPorId[$mid] = 'primario';
+                }
+            }
+            foreach ($gruposSecundarios as $gid) {
+                foreach ($mapaGrupoMusculos[$gid] ?? [] as $mid) {
+                    if (!isset($musculosPorId[$mid])) {
+                        $musculosPorId[$mid] = 'secundario';
+                    }
+                }
+            }
+
+            $intensidadesRaw = $_POST['intensidades'] ?? [];
+            if (!is_array($intensidadesRaw)) {
+                $intensidadesRaw = [];
+            }
+            $musculos = [];
+            foreach ($musculosPorId as $mid => $papelMusculo) {
+                $raw = $intensidadesRaw[$mid] ?? $intensidadesRaw[(string) $mid] ?? null;
+                $intensidade = tcLerIntensidade($raw, (int) $mid);
+                $musculos[] = ['musculo_id' => (int) $mid, 'papel' => $papelMusculo, 'intensidade' => $intensidade];
+            }
+
+            if ($grupoMuscularId === null) {
+                $grupoMuscularId = $gruposPrimarios[0] ?? $gruposSecundarios[0] ?? null;
+            }
+
+            $dados = [
+                'nome' => $nome,
+                'grupo_muscular_id' => $grupoMuscularId,
+                'equipamento_id' => $equipamentoId,
+                'carga' => $carga,
+                'repeticoes' => $repeticoes,
+                'tempo' => $tempo,
+                'distancia' => $distancia,
+                'series' => $series,
+                'ativo' => $ativo,
+                'ordem' => $ordem,
+                'grupos' => $gruposPayload,
+                'musculos' => $musculos,
+            ];
+        } else {
+            $musculos = tcLerMusculosExercicio();
+            $dados = [
+                'nome' => $nome,
+                'grupo_muscular_id' => $grupoMuscularId,
+                'equipamento_id' => $equipamentoId,
+                'carga' => $carga,
+                'repeticoes' => $repeticoes,
+                'tempo' => $tempo,
+                'distancia' => $distancia,
+                'series' => $series,
+                'ativo' => $ativo,
+                'ordem' => $ordem,
+                'grupos' => $grupoMuscularId !== null ? [['grupo_id' => $grupoMuscularId, 'papel' => 'primario']] : [],
+                'musculos' => $musculos,
+            ];
+        }
 
         if ($id > 0) {
             tcGarantirExercicioExiste($id);

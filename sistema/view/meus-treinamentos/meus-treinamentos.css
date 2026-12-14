@@ -1,0 +1,225 @@
+.meus-treinamentos {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.meus-treinamentos .mt-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid #f0dfb5;
+    background: #fffaf0;
+    color: #6b4e12;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.meus-treinamentos .mt-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+    gap: 12px;
+}
+
+.meus-treinamentos .mt-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 18px;
+    background: var(--superficie);
+    border: 1px solid var(--linha);
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.meus-treinamentos .mt-stat-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--texto-suave);
+}
+
+.meus-treinamentos .mt-stat-value {
+    font-size: 28px;
+    line-height: 1.1;
+    font-weight: 800;
+    color: var(--cor-30);
+    font-variant-numeric: tabular-nums;
+}
+
+.meus-treinamentos .mt-stat-hint {
+    font-size: 12px;
+    color: var(--texto-suave);
+}
+
+.meus-treinamentos .mt-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+
+@media (min-width: 980px) {
+    .meus-treinamentos .mt-grid {
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        align-items: start;
+    }
+}
+
+.meus-treinamentos .mt-panel {
+    padding: 18px 20px;
+}
+
+.meus-treinamentos .mt-routine-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.meus-treinamentos .mt-routine-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: #fbfcfe;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.meus-treinamentos .mt-routine-item:hover,
+.meus-treinamentos .mt-routine-item:focus-visible {
+    border-color: var(--linha-forte);
+    background: #f7fafd;
+}
+
+.meus-treinamentos .mt-routine-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.meus-treinamentos .mt-routine-main strong {
+    font-size: 13px;
+    color: var(--cor-30);
+    overflow-wrap: anywhere;
+}
+
+.meus-treinamentos .mt-routine-desc {
+    font-size: 12px;
+    color: var(--texto-suave);
+    overflow-wrap: anywhere;
+}
+
+.meus-treinamentos .mt-routine-meta {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--texto-suave);
+    white-space: nowrap;
+}
+
+.meus-treinamentos .mt-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 24px 12px;
+    text-align: center;
+    color: var(--texto-suave);
+    font-size: 13px;
+}
+
+.meus-treinamentos .mt-empty i {
+    font-size: 32px;
+    color: #b7c5d6;
+}
+
+.meus-treinamentos .mt-empty p {
+    margin: 0;
+}
+
+.meus-treinamentos .mt-shortcuts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.meus-treinamentos .mt-shortcut {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: #fbfcfe;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.meus-treinamentos .mt-shortcut:hover,
+.meus-treinamentos .mt-shortcut:focus-visible {
+    border-color: var(--linha-forte);
+    background: #f7fafd;
+}
+
+.meus-treinamentos .mt-shortcut-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    border-radius: 8px;
+    background: var(--cor-10);
+    color: var(--cor-30);
+}
+
+.meus-treinamentos .mt-shortcut strong {
+    display: block;
+    font-size: 13px;
+    color: var(--cor-30);
+}
+
+.meus-treinamentos .mt-shortcut small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--texto-suave);
+}
+
+.meus-treinamentos .mt-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px dashed var(--linha);
+    border-radius: 8px;
+    background: #fbfcfe;
+    color: var(--texto-suave);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.meus-treinamentos .mt-note i {
+    margin-top: 2px;
+    color: #8a9bb0;
+}
+
+.meus-treinamentos .mt-note p {
+    margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .meus-treinamentos .mt-routine-item,
+    .meus-treinamentos .mt-shortcut {
+        transition: none;
+    }
+}

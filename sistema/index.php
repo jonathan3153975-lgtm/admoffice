@@ -241,6 +241,62 @@ $assetVersion = static function (string $path): string {
                             </div>
                         </div>
 
+                        <div class="nav-group">
+                            <button
+                                class="nav-group-button"
+                                type="button"
+                                data-label="Treinamentos"
+                                title="Treinamentos"
+                                aria-expanded="false"
+                            >
+                                <i class="fa fa-heartbeat" aria-hidden="true"></i>
+                                <span class="nav-label">Treinamentos</span>
+                                <i class="fa fa-chevron-down nav-arrow" aria-hidden="true"></i>
+                            </button>
+
+                            <div class="submenu">
+                                <div class="submenu-inner">
+                                    <a
+                                        href="#/meus-treinamentos"
+                                        class="nav-link"
+                                        data-module="meus-treinamentos"
+                                        data-page="view/meus-treinamentos/meus-treinamentos.php"
+                                        data-styles="view/meus-treinamentos/meus-treinamentos.css"
+                                        data-label="Meus treinamentos"
+                                        title="Meus treinamentos"
+                                    >
+                                        <span class="nav-label">Meus treinamentos</span>
+                                    </a>
+                                    <a
+                                        href="#/minhas-rotinas"
+                                        class="nav-link"
+                                        data-module="minhas-rotinas"
+                                        data-page="view/minhas-rotinas/minhas-rotinas.php"
+                                        data-styles="view/minhas-rotinas/minhas-rotinas.css"
+                                        data-scripts="../public/assets/js/vendor/body-muscles/body-muscles.umd.min.js, ../public/assets/js/treino-body-map.js, view/minhas-rotinas/minhas-rotinas.js"
+                                        data-modals="view/minhas-rotinas/modais/nova-rotina.php, view/minhas-rotinas/modais/serie.php"
+                                        data-label="Minhas rotinas"
+                                        title="Minhas rotinas"
+                                    >
+                                        <span class="nav-label">Minhas rotinas</span>
+                                    </a>
+                                    <a
+                                        href="#/exercicios"
+                                        class="nav-link"
+                                        data-module="exercicios"
+                                        data-page="view/exercicios/exercicios.php"
+                                        data-styles="view/exercicios/exercicios.css"
+                                        data-scripts="../public/assets/js/vendor/body-muscles/body-muscles.umd.min.js, ../public/assets/js/treino-body-map.js, view/exercicios/exercicios.js"
+                                        data-modals="view/exercicios/modais/novo-exercicio.php, view/exercicios/modais/novo-grupo.php, view/exercicios/modais/novo-equipamento.php"
+                                        data-label="Configurações"
+                                        title="Configurações de treinamentos"
+                                    >
+                                        <span class="nav-label">Configurações</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="nav-section">Cadastros</div>
 
                         <div class="nav-group">

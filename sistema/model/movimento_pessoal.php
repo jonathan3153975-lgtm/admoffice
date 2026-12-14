@@ -206,10 +206,14 @@ if (!function_exists('movimentoResumo')) {
     function movimentoResumo(array $movimentos): array
     {
         $entradas = 0.0;
-        $pago = 0.0;
+        $saidas = 0.0;
+        $saidasConcluidas = 0.0;
         $entradasConcluidas = 0.0;
         $entradasPendentes = 0.0;
         $saidasPendentes = 0.0;
+        $saidaParcelamentos = 0.0;
+        $saidaRecorrentes = 0.0;
+        $saidaNormais = 0.0;
         $pendentes = 0;
         $concluidos = 0;
 
@@ -224,10 +228,25 @@ if (!function_exists('movimentoResumo')) {
                 } else {
                     $entradasPendentes += $valor;
                 }
-            } elseif ($movimento['status'] === 'concluido') {
-                $pago += $valor;
             } else {
-                $saidasPendentes += $valor;
+                $saidas += $valor;
+
+                if ($movimento['status'] === 'concluido') {
+                    $saidasConcluidas += $valor;
+                } else {
+                    $saidasPendentes += $valor;
+                }
+
+                // Composição da saída: cada movimentação entra em apenas um grupo.
+                // Movimentos vinculados a parcelamento já representam a parcela
+                // daquele período (não somamos o cronograma inteiro novamente).
+                if (!empty($movimento['parcelamento_id'])) {
+                    $saidaParcelamentos += $valor;
+                } elseif (!empty($movimento['recorrencia_id'])) {
+                    $saidaRecorrentes += $valor;
+                } else {
+                    $saidaNormais += $valor;
+                }
             }
 
             if ($movimento['status'] === 'concluido') {
@@ -237,14 +256,20 @@ if (!function_exists('movimentoResumo')) {
             }
         }
 
-        $saldo = $entradasConcluidas - $pago;
-        $previsao = $saldo + $entradasPendentes - $saidasPendentes;
+        $saldo = $entradasConcluidas - $saidasConcluidas;
+        $previsao = $entradas - $saidas;
 
         return [
             'entradas' => $entradas,
-            'pago' => $pago,
+            'saidas' => $saidas,
+            'pago' => $saidasConcluidas,
+            'saidas_concluidas' => $saidasConcluidas,
+            'entradas_concluidas' => $entradasConcluidas,
             'saldo' => $saldo,
             'previsao' => $previsao,
+            'saida_parcelamentos' => $saidaParcelamentos,
+            'saida_recorrentes' => $saidaRecorrentes,
+            'saida_normais' => $saidaNormais,
             'quantidade' => count($movimentos),
             'pendentes' => $pendentes,
             'concluidos' => $concluidos,
@@ -326,9 +351,12 @@ if (!function_exists('movimentoResumoAcumulado')) {
 
         $resumo['saldo_mes'] = $resumo['saldo'];
         $resumo['saldo_anterior'] = $acumulado['anterior'];
+        $resumo['saldo_concluido'] = $acumulado['atual'];
         $resumo['saldo'] = $acumulado['atual'];
-        $resumo['previsao_anterior'] = $acumulado['anterior'] + $acumulado['pendente_anterior'];
-        $resumo['previsao'] = $acumulado['atual'] + $acumulado['pendente_atual'];
+        $resumo['saldo_anterior_todos'] = $acumulado['anterior'] + $acumulado['pendente_anterior'];
+        $resumo['previsao_anterior'] = $resumo['saldo_anterior_todos'];
+        $resumo['saldo_todos'] = $acumulado['atual'] + $acumulado['pendente_atual'];
+        $resumo['previsao'] = $resumo['saldo_todos'];
 
         return $resumo;
     }

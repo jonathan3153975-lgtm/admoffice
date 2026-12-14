@@ -10,16 +10,13 @@ $filtroStatus = movimentoFiltroStatus($_GET['status'] ?? 'todos');
 $csrf = csrfToken();
 encerrarSessaoLeitura();
 
-$meses = movimentoMeses();
 $movimentos = [];
 $resumo = movimentoResumo([]);
-$anos = [(int) date('Y')];
 $erroBanco = null;
 $recorrencias = [];
 $parcelamentosItens = [];
 
 try {
-    $anos = movimentoAnos();
     $movimentos = movimentoListar($filtro['mes'], $filtro['ano'], $filtroTipo, $filtroStatus);
     $resumo = movimentoResumoAcumulado($filtro['mes'], $filtro['ano']);
 
@@ -39,6 +36,9 @@ try {
     $erroBanco = 'Não foi possível consultar os dados agora. Verifique a conexão com o banco.';
     $resumo = movimentoResumo([]);
     $resumo['saldo_anterior'] = 0;
+    $resumo['saldo_concluido'] = 0;
+    $resumo['saldo_anterior_todos'] = 0;
+    $resumo['saldo_todos'] = 0;
     $resumo['previsao_anterior'] = 0;
 }
 
@@ -59,11 +59,7 @@ $resumo['recorrencias_pendentes'] = movimentoMoeda($totalRecorrenciasPendentes);
 
 $movimentosTabela = movimentoOrdenarCronologico($movimentos);
 $saldoAnterior = (float) ($resumo['saldo_anterior'] ?? 0);
-
-if (!in_array($filtro['ano'], $anos, true)) {
-    $anos[] = $filtro['ano'];
-    rsort($anos);
-}
+$periodoValor = sprintf('%04d-%02d', (int) $filtro['ano'], (int) $filtro['mes']);
 
 $totalRegistros = count($movimentos);
 $textoRegistros = $totalRegistros . ($totalRegistros === 1 ? ' registro' : ' registros');
@@ -77,52 +73,112 @@ $totalParcelamentos = count($parcelamentosItens);
 >
     <div class="page-head mov-page-head" data-mov-page-head>
         <div>
-            <span class="eyebrow">Minha administração</span>
-            <h1>Movimentação</h1>
-            <p class="page-sub">
-                Acompanhe entradas, saídas e a previsão do seu período.
-            </p>
+            <span class="eyebrow">Movimentação</span>
         </div>
+
+        <button
+            class="btn btn-primary mov-new-desktop"
+            type="button"
+            data-mov-new
+            data-modal-open="#modalNovoMovimento"
+        >
+            <i class="fa fa-plus" aria-hidden="true"></i>
+            Registrar novo
+        </button>
     </div>
 
-    <div class="mov-toolbar">
-        <button
-            class="mov-filter-toggle"
-            type="button"
-            data-mov-filter-toggle
-            aria-expanded="false"
-            aria-controls="movFiltros"
-        >
-            <i class="fa fa-filter" aria-hidden="true"></i>
-            <span>Filtros</span>
-            <span class="mov-filter-current" data-mov-filter-label>
-                <?= movimentoE($filtro['rotulo']) ?>
-            </span>
-            <i class="fa fa-chevron-down mov-filter-arrow" aria-hidden="true"></i>
-        </button>
+    <div class="mov-toolbar is-collapsed" data-mov-filters-wrap>
+        <div class="mov-toolbar-head">
+            <button
+                class="mov-filter-toggle"
+                type="button"
+                data-mov-filter-toggle
+                aria-expanded="false"
+                aria-controls="movFiltros"
+            >
+                <span class="mov-filter-toggle-title">
+                    <i class="fa fa-filter" aria-hidden="true"></i>
+                    <span>Filtros</span>
+                </span>
+                <span class="mov-filter-current" data-mov-filter-label>
+                    <?= movimentoE($filtro['rotulo']) ?>
+                </span>
+                <i class="fa fa-chevron-down mov-filter-arrow" aria-hidden="true"></i>
+            </button>
+
+            <span class="toolbar-spacer"></span>
+
+            <span class="mov-total" data-mov-total><?= movimentoE($textoRegistros) ?></span>
+
+            <button
+                class="btn btn-ghost mov-expand-btn"
+                type="button"
+                data-mov-expand
+                aria-pressed="false"
+                title="Visão em tabela"
+            >
+                <i class="fa fa-table" aria-hidden="true"></i>
+                Tabela
+            </button>
+
+            <button
+                class="btn btn-ghost mov-rec-open mov-rec-open--desktop<?= $totalRecorrencias === 0 ? ' is-hidden' : '' ?>"
+                type="button"
+                data-mov-rec-open
+                data-modal-open="#modalRecorrencias"
+            >
+                <i class="fa fa-repeat" aria-hidden="true"></i>
+                Recorrências
+                <span class="mov-rec-badge-count" data-mov-rec-badge><?= $totalRecorrencias ?></span>
+            </button>
+
+            <button
+                class="btn btn-ghost mov-parc-open mov-parc-open--desktop<?= $totalParcelamentos === 0 ? ' is-hidden' : '' ?>"
+                type="button"
+                data-mov-parc-open
+                data-modal-open="#modalParcelamentosMov"
+            >
+                <i class="fa fa-credit-card" aria-hidden="true"></i>
+                Parcelamentos
+                <span class="mov-rec-badge-count" data-mov-parc-badge><?= $totalParcelamentos ?></span>
+            </button>
+        </div>
 
         <div class="mov-filters" id="movFiltros" data-mov-filters>
-            <label class="mov-field">
-                <span>Mês</span>
-                <select class="select" data-mov-mes>
-                    <?php foreach ($meses as $numero => $nome): ?>
-                        <option value="<?= (int) $numero ?>" <?= $numero === $filtro['mes'] ? 'selected' : '' ?>>
-                            <?= movimentoE($nome) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
-
-            <label class="mov-field">
-                <span>Ano</span>
-                <select class="select" data-mov-ano>
-                    <?php foreach ($anos as $ano): ?>
-                        <option value="<?= (int) $ano ?>" <?= (int) $ano === $filtro['ano'] ? 'selected' : '' ?>>
-                            <?= (int) $ano ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
+            <div class="mov-field mov-field--periodo">
+                <span>Mês / Ano</span>
+                <div class="mov-periodo">
+                    <button
+                        class="mov-periodo-btn"
+                        type="button"
+                        data-mov-periodo-anterior
+                        aria-label="Mês anterior"
+                        title="Mês anterior"
+                    >
+                        <i class="fa fa-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <input
+                        class="input mov-periodo-input"
+                        type="month"
+                        id="movPeriodoInput"
+                        data-mov-periodo
+                        value="<?= movimentoE($periodoValor) ?>"
+                        min="2000-01"
+                        max="2100-12"
+                        aria-label="Mês e ano"
+                        autocomplete="off"
+                    >
+                    <button
+                        class="mov-periodo-btn"
+                        type="button"
+                        data-mov-periodo-proximo
+                        aria-label="Próximo mês"
+                        title="Próximo mês"
+                    >
+                        <i class="fa fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
 
             <label class="mov-field">
                 <span>Tipo</span>
@@ -152,53 +208,6 @@ $totalParcelamentos = count($parcelamentosItens);
                 <span class="mov-btn-refresh-label">Atualizar</span>
             </button>
         </div>
-
-        <span class="toolbar-spacer"></span>
-
-        <span class="mov-total" data-mov-total><?= movimentoE($textoRegistros) ?></span>
-
-        <button
-            class="btn btn-ghost mov-expand-btn"
-            type="button"
-            data-mov-expand
-            aria-pressed="false"
-            title="Visão em tabela"
-        >
-            <i class="fa fa-table" aria-hidden="true"></i>
-            Tabela
-        </button>
-
-        <button
-            class="btn btn-ghost mov-rec-open mov-rec-open--desktop<?= $totalRecorrencias === 0 ? ' is-hidden' : '' ?>"
-            type="button"
-            data-mov-rec-open
-            data-modal-open="#modalRecorrencias"
-        >
-            <i class="fa fa-repeat" aria-hidden="true"></i>
-            Recorrências
-            <span class="mov-rec-badge-count" data-mov-rec-badge><?= $totalRecorrencias ?></span>
-        </button>
-
-        <button
-            class="btn btn-ghost mov-parc-open mov-parc-open--desktop<?= $totalParcelamentos === 0 ? ' is-hidden' : '' ?>"
-            type="button"
-            data-mov-parc-open
-            data-modal-open="#modalParcelamentosMov"
-        >
-            <i class="fa fa-credit-card" aria-hidden="true"></i>
-            Parcelamentos
-            <span class="mov-rec-badge-count" data-mov-parc-badge><?= $totalParcelamentos ?></span>
-        </button>
-
-        <button
-            class="btn btn-primary mov-new-desktop"
-            type="button"
-            data-mov-new
-            data-modal-open="#modalNovoMovimento"
-        >
-            <i class="fa fa-plus" aria-hidden="true"></i>
-            Registrar novo
-        </button>
     </div>
 
     <button
@@ -219,13 +228,13 @@ $totalParcelamentos = count($parcelamentosItens);
         </div>
     <?php endif; ?>
 
-    <div class="mov-summary-wrap" data-mov-summary-wrap>
+    <div class="mov-summary-wrap is-collapsed" data-mov-summary-wrap>
         <div class="mov-summary-bar">
             <button
                 class="mov-summary-toggle"
                 type="button"
                 data-mov-summary-toggle
-                aria-expanded="true"
+                aria-expanded="false"
                 aria-controls="movSummary"
             >
                 <span class="mov-summary-toggle-title">
@@ -349,6 +358,39 @@ $totalParcelamentos = count($parcelamentosItens);
 
                 <div data-mov-parc-modal>
                     <?php include __DIR__ . '/_parcelamentos_mov.php'; ?>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button class="btn btn-ghost" type="button" data-modal-close>
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop" id="modalDetalhesSaida" aria-hidden="true">
+        <div
+            class="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modalDetalhesSaidaTitulo"
+        >
+            <div class="modal-head">
+                <div>
+                    <span class="modal-kicker">
+                        Minha administração · <span data-mov-detalhes-periodo><?= movimentoE($filtro['rotulo']) ?></span>
+                    </span>
+                    <h2 id="modalDetalhesSaidaTitulo">Detalhes da saída</h2>
+                </div>
+                <button class="modal-close" type="button" data-modal-close aria-label="Fechar">
+                    <i class="fa fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <div data-mov-saida-detalhes>
+                    <?php include __DIR__ . '/_detalhes_saida.php'; ?>
                 </div>
             </div>
 

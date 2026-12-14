@@ -145,16 +145,22 @@ if (!function_exists('movRespostaLista')) {
             ]),
             'resumo' => [
                 'entradas' => movimentoMoeda($resumoBase['entradas']),
+                'entradas_concluidas' => movimentoMoeda($resumoBase['entradas_concluidas'] ?? 0),
+                'saidas' => movimentoMoeda($resumoBase['saidas'] ?? 0),
+                'saidas_concluidas' => movimentoMoeda($resumoBase['saidas_concluidas'] ?? 0),
                 'pago' => movimentoMoeda($resumoBase['pago']),
-                'saldo' => movimentoMoeda($resumoBase['saldo']),
-                'previsao' => movimentoMoeda($resumoBase['previsao']),
-                'saldo_negativo' => $resumoBase['saldo'] < 0,
-                'previsao_negativa' => $resumoBase['previsao'] < 0,
+                'saldo' => movimentoMoeda($resumoBase['saldo_concluido'] ?? $resumoBase['saldo']),
+                'previsao' => movimentoMoeda($resumoBase['saldo_todos'] ?? $resumoBase['previsao']),
+                'saldo_negativo' => ($resumoBase['saldo_concluido'] ?? $resumoBase['saldo']) < 0,
+                'previsao_negativa' => ($resumoBase['saldo_todos'] ?? $resumoBase['previsao']) < 0,
                 'quantidade' => $quantidade,
                 'pendentes' => $resumoBase['pendentes'],
                 'concluidos' => $resumoBase['concluidos'],
                 'saldo_anterior' => movimentoMoeda($resumoBase['saldo_anterior'] ?? 0),
                 'previsao_anterior' => movimentoMoeda($resumoBase['previsao_anterior'] ?? 0),
+                'saida_parcelamentos' => movimentoMoeda($resumoBase['saida_parcelamentos'] ?? 0),
+                'saida_recorrentes' => movimentoMoeda($resumoBase['saida_recorrentes'] ?? 0),
+                'saida_normais' => movimentoMoeda($resumoBase['saida_normais'] ?? 0),
                 'parcelamentos_pendentes' => movimentoMoeda($totalParcelamentosPendentes),
                 'recorrencias_pendentes' => movimentoMoeda($totalRecorrenciasPendentes),
             ],
@@ -164,6 +170,10 @@ if (!function_exists('movRespostaLista')) {
             'html' => [
                 'resumo' => movRenderParcial(
                     __DIR__ . '/../view/movimentacao/_resumo.php',
+                    ['resumo' => $resumoBase]
+                ),
+                'saida_detalhes' => movRenderParcial(
+                    __DIR__ . '/../view/movimentacao/_detalhes_saida.php',
                     ['resumo' => $resumoBase]
                 ),
                 'lista' => movRenderParcial(

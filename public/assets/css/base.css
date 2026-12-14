@@ -696,7 +696,7 @@ body.sidebar-collapsed .app-main {
     width: 100%;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 34px clamp(18px, 3vw, 40px) 44px;
+    padding: 15px clamp(3px, 3vw, 40px) 44px;
 }
 
 /* ---------- CABEÇALHO DA PÁGINA ---------- */

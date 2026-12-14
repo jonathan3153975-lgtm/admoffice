@@ -11,8 +11,8 @@
     let $list = null;
     let $summary = null;
     let $summaryWrap = null;
-    let $mes = null;
-    let $ano = null;
+    let $periodo = null;
+    let $filtersWrap = null;
     let $tipo = null;
     let $statusFiltro = null;
     let $label = null;
@@ -45,6 +45,41 @@
         const mes = String(agora.getMonth() + 1).padStart(2, "0");
         const dia = String(agora.getDate()).padStart(2, "0");
         return agora.getFullYear() + "-" + mes + "-" + dia;
+    }
+
+    function lerPeriodo(valor) {
+        const match = String(valor || "").match(/^(\d{4})-(\d{2})/);
+        let ano = match ? parseInt(match[1], 10) : new Date().getFullYear();
+        let mes = match ? parseInt(match[2], 10) : new Date().getMonth() + 1;
+
+        if (mes < 1 || mes > 12) {
+            mes = new Date().getMonth() + 1;
+        }
+        if (ano < 2000 || ano > 2100) {
+            ano = new Date().getFullYear();
+        }
+
+        return {
+            mes: mes,
+            ano: ano,
+            valor: String(ano).padStart(4, "0") + "-" + String(mes).padStart(2, "0"),
+        };
+    }
+
+    function periodoAtual() {
+        return lerPeriodo($periodo ? $periodo.val() : "");
+    }
+
+    function deslocarPeriodo(delta) {
+        if (!$periodo) return;
+        const atual = periodoAtual();
+        const data = new Date(atual.ano, atual.mes - 1 + delta, 1);
+        const valor =
+            String(data.getFullYear()).padStart(4, "0") +
+            "-" +
+            String(data.getMonth() + 1).padStart(2, "0");
+
+        $periodo.val(valor).trigger("change");
     }
 
     function mensagemErro(xhr) {
@@ -99,6 +134,19 @@
         $("[data-mov-parc-open]").toggleClass("is-hidden", total <= 0);
     }
 
+    function atualizarDetalhesSaidaUI(dados) {
+        const html = (dados && dados.html && dados.html.saida_detalhes) || "";
+        const $container = $("#modalDetalhesSaida [data-mov-saida-detalhes]");
+
+        if ($container.length && html) {
+            $container.html(html);
+        }
+
+        if (dados && dados.filtro && dados.filtro.rotulo) {
+            $("#modalDetalhesSaida [data-mov-detalhes-periodo]").text(dados.filtro.rotulo);
+        }
+    }
+
     function atualizarInterface(dados) {
         if (!ativo || !$summary || !$list) {
             return;
@@ -119,18 +167,14 @@
 
         atualizarRecorrenciasUI(dados);
         atualizarParcelamentosUI(dados);
+        atualizarDetalhesSaidaUI(dados);
 
-        if ($mes) {
-            $mes.val(String(dados.filtro.mes));
-        }
-        if ($ano) {
-            if ($ano.find('option[value="' + dados.filtro.ano + '"]').length === 0) {
-                $("<option>")
-                    .val(String(dados.filtro.ano))
-                    .text(String(dados.filtro.ano))
-                    .appendTo($ano);
-            }
-            $ano.val(String(dados.filtro.ano));
+        if ($periodo && dados.filtro) {
+            $periodo.val(
+                String(dados.filtro.ano).padStart(4, "0") +
+                    "-" +
+                    String(dados.filtro.mes).padStart(2, "0")
+            );
         }
         if ($tipo && dados.filtro.tipo) {
             $tipo.val(String(dados.filtro.tipo));
@@ -165,6 +209,8 @@
 
         definirLoading(true);
 
+        const periodo = periodoAtual();
+
         requestAtual = $.ajax({
             url: urlEndpoint(),
             method: "GET",
@@ -172,8 +218,8 @@
             cache: false,
             data: {
                 acao: "listar",
-                mes: $mes.val(),
-                ano: $ano.val(),
+                mes: periodo.mes,
+                ano: periodo.ano,
                 tipo: $tipo ? $tipo.val() : "todos",
                 status: $statusFiltro ? $statusFiltro.val() : "todos",
             },
@@ -202,6 +248,8 @@
     }
 
     function enviar(acao, dados) {
+        const periodo = periodoAtual();
+
         const requisicao = $.ajax({
             url: urlEndpoint(),
             method: "POST",
@@ -213,8 +261,8 @@
             data: $.extend(
                 {
                     acao: acao,
-                    mes: $mes.val(),
-                    ano: $ano.val(),
+                    mes: periodo.mes,
+                    ano: periodo.ano,
                     filtro_tipo: $tipo ? $tipo.val() : "todos",
                     filtro_status: $statusFiltro ? $statusFiltro.val() : "todos",
                 },
@@ -819,6 +867,19 @@
         }
     }
 
+    function sincronizarFiltrosViewport() {
+        if (!$filters || !$filtersWrap) return;
+        const $toggle = $root.find("[data-mov-filter-toggle]");
+
+        if (isMobileView()) {
+            $filtersWrap.removeClass("is-collapsed");
+            $toggle.attr("aria-expanded", String($filters.hasClass("is-open")));
+        } else {
+            $filters.removeClass("is-open");
+            $toggle.attr("aria-expanded", String(!$filtersWrap.hasClass("is-collapsed")));
+        }
+    }
+
     /* ---------- Animações de inclusão/exclusão de card ---------- */
     function reduzirMovimento() {
         return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1011,8 +1072,8 @@
             resumoBackdropEl = $root.find(".mov-summary-backdrop").get(0);
             resumoOrigem = resumoEl ? resumoEl.parentNode : null;
             resumoBackdropOrigem = resumoBackdropEl ? resumoBackdropEl.parentNode : null;
-            $mes = $root.find("[data-mov-mes]");
-            $ano = $root.find("[data-mov-ano]");
+            $periodo = $root.find("[data-mov-periodo]");
+            $filtersWrap = $root.find("[data-mov-filters-wrap]");
             $tipo = $root.find("[data-mov-filtro-tipo]");
             $statusFiltro = $root.find("[data-mov-filtro-status]");
             $label = $root.find("[data-mov-filter-label]");
@@ -1039,6 +1100,12 @@
             if ($modalParcAux.length) {
                 $("#modalRoot").children("#modalParcelamentosMov").remove();
                 $modalParcAux.appendTo("#modalRoot");
+            }
+
+            const $modalDetalhes = $root.find("#modalDetalhesSaida");
+            if ($modalDetalhes.length) {
+                $("#modalRoot").children("#modalDetalhesSaida").remove();
+                $modalDetalhes.appendTo("#modalRoot");
             }
 
             bindScrollFade();
@@ -1123,11 +1190,25 @@
 
             // Filtros
             $root.on("click.mov", "[data-mov-filter-toggle]", function () {
-                const aberto = $filters.toggleClass("is-open").hasClass("is-open");
-                $(this).attr("aria-expanded", String(aberto));
+                if (isMobileView()) {
+                    const aberto = $filters.toggleClass("is-open").hasClass("is-open");
+                    $(this).attr("aria-expanded", String(aberto));
+                    return;
+                }
+
+                const collapsed = $filtersWrap.toggleClass("is-collapsed").hasClass("is-collapsed");
+                $(this).attr("aria-expanded", String(!collapsed));
             });
 
-            $root.on("change.mov", "[data-mov-mes], [data-mov-ano], [data-mov-filtro-tipo], [data-mov-filtro-status]", function () {
+            $root.on("click.mov", "[data-mov-periodo-anterior]", function () {
+                deslocarPeriodo(-1);
+            });
+
+            $root.on("click.mov", "[data-mov-periodo-proximo]", function () {
+                deslocarPeriodo(1);
+            });
+
+            $root.on("change.mov", "[data-mov-periodo], [data-mov-filtro-tipo], [data-mov-filtro-status]", function () {
                 carregar();
             });
 
@@ -1187,6 +1268,7 @@
             $(window).on("resize.movLayout", function () {
                 if (!ativo) return;
                 sincronizarResumoViewport();
+                sincronizarFiltrosViewport();
                 atualizarFadeTitulo();
             });
 
@@ -1565,8 +1647,9 @@
             syncSegmented("tipo");
             syncSegmented("status");
 
-            // Estado inicial do resumo e do título conforme viewport
+            // Estado inicial do resumo, filtros e título conforme viewport
             sincronizarResumoViewport();
+            sincronizarFiltrosViewport();
             atualizarFadeTitulo();
         },
 
@@ -1603,8 +1686,8 @@
             $list = null;
             $summary = null;
             $summaryWrap = null;
-            $mes = null;
-            $ano = null;
+            $periodo = null;
+            $filtersWrap = null;
             $tipo = null;
             $statusFiltro = null;
             $label = null;
@@ -1613,6 +1696,7 @@
             $table = null;
             $("#modalRecorrencias").remove();
             $("#modalParcelamentosMov").remove();
+            $("#modalDetalhesSaida").remove();
             salvandoOrdem = false;
             toqueCard = null;
             toqueMoveu = false;

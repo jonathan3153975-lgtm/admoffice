@@ -104,6 +104,8 @@ try {
                 'descricao' => $r['descricao'] ?? null,
                 'ativo' => (int) ($r['ativo'] ?? 0),
                 'total_exercicios' => (int) ($r['total_exercicios'] ?? 0),
+                'ultima_execucao_em' => $r['ultima_execucao_em'] ?? null,
+                'em_execucao' => (int) ($r['em_execucao'] ?? 0),
             ];
         }
         trResponder(['ok' => true, 'rotinas' => $out]);
@@ -124,6 +126,27 @@ try {
             'exercicios' => $detalhe['exercicios'],
             'sessoes' => $detalhe['sessoes'],
             'sessao_ativa' => $detalhe['sessao_ativa'] ?? null,
+        ]);
+    }
+
+    if ($acao === 'listar_sessoes') {
+        $sessoes = treinoSessaoListar();
+        trResponder(['ok' => true, 'sessoes' => $sessoes]);
+    }
+
+    if ($acao === 'obter_sessao') {
+        $id = trInt($_GET['id'] ?? null);
+        if ($id === null || $id <= 0) {
+            trFalhar('Sessão inválida.', 422);
+        }
+        $detalhe = treinoSessaoDetalhes($id);
+        if (!$detalhe) {
+            trFalhar('Sessão não encontrada.', 404);
+        }
+        trResponder([
+            'ok' => true,
+            'sessao' => $detalhe['sessao'],
+            'exercicios' => $detalhe['exercicios'],
         ]);
     }
 
@@ -181,6 +204,16 @@ try {
         trResponder(['ok' => true, 'mensagem' => 'Rotina excluída.']);
     }
 
+    if ($acao === 'substituir_exercicio') {
+        $id = trObrigatorioInt($dados['id'] ?? null, 'Exercício da rotina');
+        $exercicioId = trObrigatorioInt($dados['exercicio_id'] ?? null, 'Exercício');
+        if (!treinoRotinaExercicioBuscarVinculo($id)) {
+            trFalhar('Exercício da rotina não encontrado.', 404);
+        }
+        treinoRotinaExercicioSubstituir($id, $exercicioId);
+        trResponder(['ok' => true, 'mensagem' => 'Exercício substituído.']);
+    }
+
     if ($acao === 'remover_exercicio') {
         $id = trObrigatorioInt($dados['id'] ?? null, 'Exercício da rotina');
         if (!treinoRotinaExercicioRemover($id)) {
@@ -209,6 +242,25 @@ try {
 
         $id = treinoRotinaExercicioAdicionar($rotinaId, $exercicioId, $ordem, $observacao);
         trResponder(['ok' => true, 'id' => $id, 'mensagem' => 'Exercício adicionado à rotina.'], 201);
+    }
+
+    if ($acao === 'substituir_exercicio_sessao') {
+        $sessaoExercicioId = trObrigatorioInt($dados['sessao_exercicio_id'] ?? null, 'Exercício da sessão');
+        $exercicioId = trObrigatorioInt($dados['exercicio_id'] ?? null, 'Exercício');
+        if (!treinoSessaoExercicioBuscar($sessaoExercicioId)) {
+            trFalhar('Exercício da sessão não encontrado.', 404);
+        }
+        treinoSessaoExercicioSubstituir($sessaoExercicioId, $exercicioId);
+        trResponder(['ok' => true, 'mensagem' => 'Exercício substituído no treino.']);
+    }
+
+    if ($acao === 'excluir_serie_sessao') {
+        $id = trObrigatorioInt($dados['id'] ?? null, 'Série');
+        $sessaoExercicioId = trInt($dados['sessao_exercicio_id'] ?? null);
+        if (!treinoSessaoSerieExcluir($id, $sessaoExercicioId !== null && $sessaoExercicioId > 0 ? $sessaoExercicioId : null)) {
+            trFalhar('Série do treino não encontrada.', 404);
+        }
+        trResponder(['ok' => true, 'mensagem' => 'Série removida do treino.']);
     }
 
     if ($acao === 'salvar_serie') {

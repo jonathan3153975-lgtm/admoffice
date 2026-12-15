@@ -10,6 +10,22 @@ if (!function_exists('trE')) {
     }
 }
 
+if (!function_exists('trFormatarDataHora')) {
+    function trFormatarDataHora(?string $valor): string
+    {
+        $valor = trim((string) $valor);
+        if ($valor === '') {
+            return '';
+        }
+        try {
+            $dt = new DateTime($valor);
+            return $dt->format('d/m/Y H:i');
+        } catch (Throwable $e) {
+            return $valor;
+        }
+    }
+}
+
 $csrf = csrfToken();
 encerrarSessaoLeitura();
 
@@ -38,6 +54,7 @@ $totalCatalogo = count($exerciciosCatalogo);
     data-module-view="minhas-rotinas"
     data-tr-csrf="<?= trE($csrf) ?>"
 >
+    <div class="tr-view" data-tr-view="lista">
     <div class="page-head">
         <div>
             <span class="eyebrow">Treinos</span>
@@ -62,13 +79,9 @@ $totalCatalogo = count($exerciciosCatalogo);
             <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
             Rotinas
         </button>
-        <button class="tr-tab" type="button" role="tab" id="tr-tab-montagem" aria-selected="false" aria-controls="tr-panel-montagem" data-tr-tab="montagem" tabindex="-1">
-            <i class="fa fa-sliders" aria-hidden="true"></i>
-            Montar rotina
-        </button>
-        <button class="tr-tab" type="button" role="tab" id="tr-tab-execucao" aria-selected="false" aria-controls="tr-panel-execucao" data-tr-tab="execucao" tabindex="-1">
-            <i class="fa fa-play-circle" aria-hidden="true"></i>
-            Executar
+        <button class="tr-tab" type="button" role="tab" id="tr-tab-historico" aria-selected="false" aria-controls="tr-panel-historico" data-tr-tab="historico" tabindex="-1">
+            <i class="fa fa-history" aria-hidden="true"></i>
+            Histórico
         </button>
     </div>
 
@@ -97,6 +110,8 @@ $totalCatalogo = count($exerciciosCatalogo);
                             $descricao = (string) ($rotina['descricao'] ?? '');
                             $totalEx = (int) ($rotina['total_exercicios'] ?? 0);
                             $ativo = (int) ($rotina['ativo'] ?? 1) === 1;
+                            $emExecucao = (int) ($rotina['em_execucao'] ?? 0) === 1;
+                            $ultimaExecucao = trFormatarDataHora(isset($rotina['ultima_execucao_em']) ? (string) $rotina['ultima_execucao_em'] : null);
                             $payload = json_encode($rotina, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
                         ?>
                         <article class="tr-routine-card" data-tr-rotina="<?= $rotinaId ?>">
@@ -111,9 +126,19 @@ $totalCatalogo = count($exerciciosCatalogo);
                                     <?php if ($descricao !== ''): ?>
                                         <span class="tr-routine-desc"><?= trE($descricao) ?></span>
                                     <?php endif; ?>
+                                    <span class="tr-routine-last-run">
+                                        <i class="fa fa-clock-o" aria-hidden="true"></i>
+                                        <?= $ultimaExecucao !== '' ? 'Última execução: ' . trE($ultimaExecucao) : 'Nunca executada' ?>
+                                    </span>
                                 </span>
                             </button>
                             <div class="tr-routine-actions">
+                                <button class="btn-icon tr-routine-run<?= $emExecucao ? ' is-resume' : '' ?>" type="button" data-tr-executar-rotina data-id="<?= $rotinaId ?>" aria-label="<?= $emExecucao ? 'Retomar rotina ' : 'Executar rotina ' ?><?= trE($nome) ?>" title="<?= $emExecucao ? 'Retomar treino' : 'Executar treino' ?>">
+                                    <i class="fa <?= $emExecucao ? 'fa-repeat' : 'fa-play' ?>" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn-icon" type="button" data-tr-montar-treino data-id="<?= $rotinaId ?>" aria-label="Montar treino da rotina <?= trE($nome) ?>" title="Montar treino">
+                                    <i class="fa fa-list-ol" aria-hidden="true"></i>
+                                </button>
                                 <button class="btn-icon" type="button" data-tr-editar-rotina data-id="<?= $rotinaId ?>" data-rotina="<?= trE((string) $payload) ?>" aria-label="Editar rotina <?= trE($nome) ?>">
                                     <i class="fa fa-pencil" aria-hidden="true"></i>
                                 </button>
@@ -128,235 +153,124 @@ $totalCatalogo = count($exerciciosCatalogo);
         </div>
     </div>
 
-    <div class="tr-panel" id="tr-panel-montagem" role="tabpanel" aria-labelledby="tr-tab-montagem" data-tr-panel="montagem" hidden>
-        <div class="tr-montagem-layout">
-            <div class="panel tr-montagem-catalogo">
-                <div class="panel-head">
-                    <div>
-                        <h2>Catálogo de exercícios</h2>
-                        <p class="panel-sub">Adicione exercícios à rotina selecionada.</p>
-                    </div>
-                    <span class="tr-count"><?= $totalCatalogo ?> disponíveis</span>
+    <div class="tr-panel" id="tr-panel-historico" role="tabpanel" aria-labelledby="tr-tab-historico" data-tr-panel="historico" hidden>
+        <div class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>Hist?rico de treinos</h2>
+                    <p class="panel-sub">Treinos realizados, ordenados do mais recente para o mais antigo.</p>
                 </div>
-
-                <div class="toolbar tr-toolbar">
-                    <label class="field ex-filter ex-filter--search">
-                        <span class="field-label">Buscar</span>
-                        <span class="search-field">
-                            <i class="fa fa-search" aria-hidden="true"></i>
-                            <input class="input" type="search" name="busca" placeholder="Nome do exercício" data-tr-busca autocomplete="off" />
-                        </span>
-                    </label>
-                    <label class="field ex-filter">
-                        <span class="field-label">Grupo muscular</span>
-                        <select class="select" name="grupo_id" data-tr-filtro-grupo>
-                            <option value="">Todos</option>
-                            <?php foreach ($grupos as $grupo): ?>
-                                <option value="<?= (int) ($grupo['id'] ?? 0) ?>"><?= trE($grupo['nome'] ?? '') ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
-                    <label class="field ex-filter">
-                        <span class="field-label">Equipamento</span>
-                        <select class="select" name="equipamento_id" data-tr-filtro-equipamento>
-                            <option value="">Todos</option>
-                            <?php foreach ($equipamentos as $equipamento): ?>
-                                <option value="<?= (int) ($equipamento['id'] ?? 0) ?>"><?= trE($equipamento['nome'] ?? '') ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
-                </div>
-
-                <div class="tr-catalog-list" data-tr-catalogo>
-                    <?php if ($exerciciosCatalogo === []): ?>
-                        <p class="ex-empty">Nenhum exercício disponível no catálogo.</p>
-                    <?php else: ?>
-                        <?php foreach ($exerciciosCatalogo as $ex): ?>
-                            <?php
-                                $exId = (int) ($ex['id'] ?? 0);
-                                $exNome = (string) ($ex['nome'] ?? '');
-                                $exGrupo = (string) ($ex['grupo_nome'] ?? '');
-                                $exEquip = (string) ($ex['equipamento_nome'] ?? '');
-                            ?>
-                            <div class="tr-catalog-item" data-tr-catalogo-item data-id="<?= $exId ?>" data-grupo-id="<?= (int) ($ex['grupo_muscular_id'] ?? 0) ?>" data-equipamento-id="<?= (int) ($ex['equipamento_id'] ?? 0) ?>" data-nome="<?= trE($exNome) ?>">
-                                <div class="tr-catalog-main">
-                                    <span class="tr-catalog-name"><?= trE($exNome) ?></span>
-                                    <span class="tr-catalog-meta">
-                                        <?= trE($exGrupo !== '' ? $exGrupo : 'Sem grupo') ?>
-                                        <span class="tr-dot" aria-hidden="true"></span>
-                                        <?= trE($exEquip !== '' ? $exEquip : 'Sem equipamento') ?>
-                                    </span>
-                                </div>
-                                <button class="btn btn-ghost btn-sm" type="button" data-tr-adicionar-exercicio data-id="<?= $exId ?>" aria-label="Adicionar <?= trE($exNome) ?> à rotina">
-                                    <i class="fa fa-plus" aria-hidden="true"></i>
-                                    Adicionar
-                                </button>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                <span class="tr-count" data-tr-historico-count>0 treinos</span>
+            </div>
+            <div class="tr-history-list" data-tr-historico-lista>
+                <div class="tr-empty-state">
+                    <i class="fa fa-history" aria-hidden="true"></i>
+                    <p>Nenhum treino realizado ainda.</p>
                 </div>
             </div>
+        </div>
+    </div>
+    </div><!-- /tr-view lista -->
 
-            <div class="tr-montagem-side">
-                <div class="panel">
-                    <div class="panel-head">
-                        <div>
-                            <h2>Exercícios da rotina</h2>
-                            <p class="panel-sub" data-tr-rotina-atual-label>Nenhuma rotina selecionada.</p>
-                        </div>
-                    </div>
-                    <div class="tr-exercise-list" data-tr-exercicios>
-                        <p class="ex-empty" data-tr-exercicios-empty>Selecione uma rotina e adicione exercícios pelo catálogo.</p>
-                        <article class="tr-exercise-card" data-tr-rotina-exercicio data-rotina-exercicio-id="0" data-tr-template hidden>
-                            <div class="tr-exercise-head">
-                                <div>
-                                    <p class="tr-exercise-name">Exercício da rotina</p>
-                                    <p class="tr-exercise-meta">Séries planejadas aparecerão aqui.</p>
-                                </div>
-                                <div class="tr-exercise-actions">
-                                    <button class="btn-icon" type="button" data-tr-remover-exercicio aria-label="Remover exercício da rotina">
-                                        <i class="fa fa-times" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="tr-series-wrap">
-                                <div class="tr-series-head">
-                                    <p class="tr-series-title">Séries</p>
-                                    <button class="btn btn-ghost btn-sm" type="button" data-tr-adicionar-serie data-modal-open="#modalSerie">
-                                        <i class="fa fa-plus" aria-hidden="true"></i>
-                                        Adicionar série
-                                    </button>
-                                </div>
-                                <div class="tr-series-list" data-tr-series-lista>
-                                    <div class="tr-serie-row" data-tr-serie>
-                                        <div class="tr-serie-main">
-                                            <span class="tr-serie-num">1</span>
-                                            <span class="tr-serie-tipo">Normal</span>
-                                            <span class="tr-serie-detail">Defina carga, repetições, tempo, distância e descanso.</span>
-                                        </div>
-                                        <div class="tr-serie-actions">
-                                            <button class="btn-icon" type="button" data-tr-editar-serie aria-label="Editar série">
-                                                <i class="fa fa-pencil" aria-hidden="true"></i>
-                                            </button>
-                                            <button class="btn-icon" type="button" data-tr-remover-serie aria-label="Remover série">
-                                                <i class="fa fa-trash-o" aria-hidden="true"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </article>
-                    </div>
+    <div class="tr-view" data-tr-view="rotina" data-tr-rotina-view hidden>
+        <div class="page-head">
+            <div>
+                <span class="eyebrow">Montagem da rotina</span>
+                <h1 data-tr-rotina-workspace-titulo>Rotina</h1>
+                <p class="page-sub" data-tr-rotina-workspace-descricao>Exercícios vinculados à rotina.</p>
+            </div>
+            <div class="tr-workspace-actions">
+                <button class="btn btn-ghost" type="button" data-tr-voltar-rotinas>
+                    <i class="fa fa-arrow-left" aria-hidden="true"></i>
+                    Voltar
+                </button>
+                <button class="btn btn-primary" type="button" data-tr-inserir-exercicio-rotina>
+                    <i class="fa fa-plus" aria-hidden="true"></i>
+                    Inserir exercício
+                </button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>Exercícios da rotina</h2>
+                    <p class="panel-sub">Configure as séries, substitua ou exclua os exercícios vinculados.</p>
                 </div>
-
-                <div class="panel">
-                    <div class="panel-head">
-                        <div>
-                            <h2>Prévia muscular</h2>
-                            <p class="panel-sub">Distribuição dos músculos na rotina (somente leitura).</p>
-                        </div>
-                    </div>
-                    <div class="panel-body">
-                        <div class="ex-body-map tr-body-map" data-tr-body-map aria-label="Prévia muscular da rotina">
-                            <div class="ex-map-empty">
-                                <i class="fa fa-male" aria-hidden="true"></i>
-                                <p>A prévia será atualizada quando a rotina tiver exercícios.</p>
-                            </div>
-                        </div>
-                        <div class="ex-map-legend" aria-label="Legenda de intensidade">
-                            <span class="ex-legend-label">Intensidade</span>
-                            <span class="ex-legend-bar" aria-hidden="true"></span>
-                            <span class="ex-legend-scale"><span>0</span><span>10</span></span>
-                        </div>
-                    </div>
+                <span class="tr-count" data-tr-rotina-workspace-count>0 exercícios</span>
+            </div>
+            <div class="tr-exercise-list" data-tr-rotina-workspace-lista>
+                <div class="tr-empty-state">
+                    <i class="fa fa-list-ol" aria-hidden="true"></i>
+                    <p>Nenhum exercício vinculado à rotina.</p>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="tr-panel" id="tr-panel-execucao" role="tabpanel" aria-labelledby="tr-tab-execucao" data-tr-panel="execucao" hidden>
+    <div class="tr-view" data-tr-view="execucao" data-tr-execucao-view hidden>
+        <div class="page-head">
+            <div>
+                <span class="eyebrow">Execução do treino</span>
+                <h1 data-tr-execucao-titulo>Rotina</h1>
+                <p class="page-sub" data-tr-execucao-descricao>Roteiro da rotina.</p>
+            </div>
+            <div class="tr-workspace-actions">
+                <button class="btn btn-ghost" type="button" data-tr-voltar-execucao>
+                    <i class="fa fa-arrow-left" aria-hidden="true"></i>
+                    Voltar
+                </button>
+                <button class="btn btn-primary" type="button" data-tr-finalizar-treino>
+                    <i class="fa fa-flag-checkered" aria-hidden="true"></i>
+                    Finalizar treino
+                </button>
+            </div>
+        </div>
+
         <div class="panel">
             <div class="panel-head">
                 <div>
-                    <h2>Executar treino</h2>
-                    <p class="panel-sub" data-tr-execucao-rotina-label>Selecione uma rotina para iniciar a sessão.</p>
+                    <h2>Roteiro da rotina</h2>
+                    <p class="panel-sub" data-tr-execucao-status>Confirme cada série ao concluir.</p>
                 </div>
-                <div class="tr-session-actions">
-                    <button class="btn btn-primary" type="button" data-tr-iniciar-sessao>
-                        <i class="fa fa-play" aria-hidden="true"></i>
-                        Iniciar sessão
-                    </button>
-                    <button class="btn btn-ghost" type="button" data-tr-finalizar-sessao disabled>
-                        <i class="fa fa-flag-checkered" aria-hidden="true"></i>
-                        Finalizar sessão
-                    </button>
+                <div class="tr-exec-head-meta">
+                    <span class="tr-exec-timer" title="Tempo de treino">
+                        <i class="fa fa-clock-o" aria-hidden="true"></i>
+                        <span data-tr-exec-cronometro>00:00:00</span>
+                    </span>
+                    <span class="tr-count" data-tr-execucao-count>0 séries</span>
                 </div>
             </div>
-
-            <div class="tr-session-status" aria-live="polite">
-                <span class="tr-status-pill" data-tr-sessao-status>
-                    <i class="fa fa-circle-o" aria-hidden="true"></i>
-                    Nenhuma sessão ativa
-                </span>
+            <div class="tr-exercise-list" data-tr-execucao-roteiro-lista>
+                <div class="tr-empty-state">
+                    <i class="fa fa-play-circle" aria-hidden="true"></i>
+                    <p>Carregando roteiro...</p>
+                </div>
             </div>
+        </div>
+    </div>
 
-            <div class="tr-session-exercises" data-tr-sessao-exercicios>
-                <article class="tr-exec-card" data-tr-sessao-exercicio data-exercicio-id="0">
-                    <div class="tr-exec-head">
-                        <div>
-                            <h3 class="tr-exec-name">Exercício da rotina</h3>
-                            <p class="tr-exec-meta">As séries serão carregadas ao iniciar a sessão.</p>
-                        </div>
-                    </div>
-                    <div class="tr-exec-series">
-                        <div class="tr-exec-serie" data-tr-sessao-serie>
-                            <label class="tr-exec-check" for="trExecConcluida0">
-                                <input id="trExecConcluida0" type="checkbox" name="concluida" value="1" />
-                                <span>Concluída</span>
-                            </label>
-                            <div class="tr-exec-fields">
-                                <input type="hidden" name="sessao_exercicio_id" value="" />
-                                <input type="hidden" name="numero" value="1" />
-                                <label class="field">
-                                    <span class="field-label">Tipo</span>
-                                    <select class="select" name="tipo">
-                                        <option value="normal">Normal</option>
-                                        <option value="aquecimento">Aquecimento</option>
-                                        <option value="ate_falha">Até a falha</option>
-                                        <option value="drop_set">Drop set</option>
-                                    </select>
-                                </label>
-                                <label class="field">
-                                    <span class="field-label">Carga (kg)</span>
-                                    <input class="input" type="number" name="carga" min="0" step="0.5" inputmode="decimal" placeholder="0" />
-                                </label>
-                                <label class="field">
-                                    <span class="field-label">Repetições</span>
-                                    <input class="input" type="number" name="repeticoes" min="0" step="1" inputmode="numeric" placeholder="0" />
-                                </label>
-                                <label class="field">
-                                    <span class="field-label">Tempo (s)</span>
-                                    <input class="input" type="number" name="tempo_segundos" min="0" step="1" inputmode="numeric" placeholder="0" />
-                                </label>
-                                <label class="field">
-                                    <span class="field-label">Distância (m)</span>
-                                    <input class="input" type="number" name="distancia_m" min="0" step="1" inputmode="numeric" placeholder="0" />
-                                </label>
-                                <label class="field">
-                                    <span class="field-label">Descanso (s)</span>
-                                    <input class="input" type="number" name="descanso_segundos" min="0" step="1" inputmode="numeric" placeholder="0" />
-                                </label>
-                            </div>
-                            <div class="tr-exec-serie-actions">
-                                <button class="btn btn-primary btn-sm" type="button" data-tr-registrar-serie>
-                                    <i class="fa fa-check" aria-hidden="true"></i>
-                                    Registrar
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </article>
+    <div class="tr-rest-overlay" data-tr-rest-overlay role="dialog" aria-modal="true" aria-labelledby="trRestTitulo" hidden>
+        <div class="tr-rest-card">
+            <span class="tr-rest-kicker">Descanso entre séries</span>
+            <h2 class="tr-rest-title" id="trRestTitulo">Tempo de descanso</h2>
+            <div class="tr-rest-visual" aria-live="polite">
+                <div class="tr-rest-donut" data-tr-rest-donut>
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                        <circle class="tr-rest-track" cx="60" cy="60" r="52"></circle>
+                        <circle class="tr-rest-progress" cx="60" cy="60" r="52" data-tr-rest-progress></circle>
+                    </svg>
+                    <span class="tr-rest-time" data-tr-rest-tempo>0:00</span>
+                </div>
+                <div class="tr-rest-done" data-tr-rest-done hidden aria-hidden="true">
+                    <i class="fa fa-check-circle" aria-hidden="true"></i>
+                </div>
             </div>
+            <p class="tr-rest-serie" data-tr-rest-serie-label></p>
+            <button class="btn btn-primary" type="button" data-tr-encerrar-descanso>
+                <i class="fa fa-stop" aria-hidden="true"></i>
+                Encerrar descanso
+            </button>
         </div>
     </div>
 </section>

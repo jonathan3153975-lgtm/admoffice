@@ -113,10 +113,9 @@ de cronômetro/histórico ficam para a próxima iteração.
 - Abas: `data-ex-tab="exercicios|grupos|equipamentos"` / `data-ex-panel="..."`
   (a primeira aba deve ser **Exercícios**).
 - Filtros: `data-ex-filtro-grupo`, `data-ex-filtro-equipamento`,
-  `data-ex-busca`, `data-ex-limpar`. Carga e tempo usam **checkboxes customizados**:
-  `data-ex-filtro-carga="1|0"` e `data-ex-filtro-tempo="1|0"` (marcar "com" envia
-  `1`, marcar "sem" envia `0`, nenhum marcado envia `""`; os dois de um mesmo grupo
-  são mutuamente exclusivos).
+  `data-ex-busca`, `data-ex-limpar`. Carga e tempo usam um **switch único** cada:
+  `data-ex-filtro-carga="1"` e `data-ex-filtro-tempo="1"` (ligado envia `1` = com
+  carga/tempo; desligado envia `0` = sem carga/tempo).
 - Lista: `data-ex-lista`, `data-ex-contador`.
 - Ações: `data-ex-novo`, `data-ex-editar`, `data-ex-excluir`,
   `data-ex-salvar-grupo`, `data-ex-salvar-equipamento`.
@@ -124,8 +123,10 @@ de cronômetro/histórico ficam para a próxima iteração.
   `#modalNovoGrupo` / `#formGrupo`, `#modalNovoEquipamento` / `#formEquipamento`.
 - Mapa: `data-ex-body-map`, `data-ex-body-view="front|back"`,
   `data-ex-musculo-papel="primario|secundario"`.
-- Músculos: `data-ex-musculos-lista`; cada checkbox tem `value` = ID do músculo e
-  `data-codigo` = ID do body-muscles; intensidade em `data-ex-intensidade="ID"`.
+- Músculos: `data-ex-musculos-lista`; itens agrupam pares esquerda/direita
+  (`data-musculos` = IDs, `data-codigos` = códigos do body-muscles, `data-codigo` =
+  código base); intensidade em `data-ex-intensidade="ID"` (os demais IDs do par usam
+  inputs ocultos espelho) e itens com intensidade > 0 recebem `is-filled`.
 
 ### `minhas-rotinas`
 

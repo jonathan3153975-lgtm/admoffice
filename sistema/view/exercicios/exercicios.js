@@ -29,8 +29,28 @@
 
     function valorFiltroBooleano(attr) {
         if (!$root) return "";
-        var $marcado = $root.find("[" + attr + "]:checked").first();
-        return $marcado.length ? String($marcado.attr(attr) || $marcado.val() || "") : "";
+        var $controles = $root.find("[" + attr + "]");
+        if (!$controles.length) return "";
+        var $marcado = $controles.filter(":checked").first();
+        if ($marcado.length) return String($marcado.attr(attr) || $marcado.val() || "1");
+        return "0";
+    }
+
+    function atualizarRotuloFiltroToggle($input) {
+        if (!$root || !$input || !$input.length) return;
+        var isCarga = $input.is("[data-ex-filtro-carga]");
+        var attr = isCarga ? "data-ex-filtro-carga" : "data-ex-filtro-tempo";
+        var termo = isCarga ? "carga" : "tempo";
+        var $texto = $root.find("[" + attr + "-texto]");
+        if (!$texto.length) $texto = $input.closest(".ex-toggle").find(".ex-toggle-text");
+        $texto.text($input.is(":checked") ? "Com " + termo : "Sem " + termo);
+    }
+
+    function atualizarRotulosFiltrosToggle() {
+        if (!$root) return;
+        $root.find("[data-ex-filtro-carga], [data-ex-filtro-tempo]").each(function () {
+            atualizarRotuloFiltroToggle($(this));
+        });
     }
 
     function mensagemErro(xhr) {
@@ -719,6 +739,28 @@
         return lista;
     }
 
+    function codigosDoMusculoItem($row) {
+        var raw = String($row.attr("data-codigos") || $row.attr("data-codigo") || "");
+        return raw.split(",").map(function (c) { return String(c || "").trim(); }).filter(Boolean);
+    }
+
+    function idsDoMusculoItem($row) {
+        var ids = [];
+        $row.find("[data-ex-intensidade]").each(function () {
+            var id = String($(this).attr("data-ex-intensidade") || "");
+            if (id && ids.indexOf(id) === -1) ids.push(id);
+        });
+        return ids;
+    }
+
+    function atualizarDestaqueMusculoItem($row) {
+        if (!$row || !$row.length) return;
+        var $input = $row.find(".ex-intensity-input").first();
+        if (!$input.length) $input = $row.find("[data-ex-intensidade]").first();
+        var preenchido = normalizarIntensidade($input.val()) > 0;
+        $row.toggleClass("is-filled", preenchido).attr("data-preenchido", preenchido ? "1" : "0");
+    }
+
     function renderizarMusculosTrabalhados() {
         if (!$root) return;
         var $lista = escopoModais().find("[data-ex-musculos-lista]");
@@ -737,26 +779,58 @@
             return;
         }
 
-        var vistas = { front: [], back: [] };
+        var agrupados = {};
+        var ordem = [];
         lista.forEach(function (m) {
-            if (String(m.vista || "front") === "back") vistas.back.push(m);
-            else vistas.front.push(m);
+            var codigo = String(m.codigo || "");
+            var base = String(m.codigo_base || codigo.replace(/-(?:left|right)$/, "") || ("id-" + String(m.id)));
+            if (!agrupados[base]) {
+                agrupados[base] = {
+                    codigo_base: base,
+                    nome_base: String(m.nome_base || m.nome || codigo || ("Músculo " + String(m.id))),
+                    vista: String(m.vista || "front") === "back" ? "back" : "front",
+                    musculos: [],
+                };
+                ordem.push(base);
+            }
+            agrupados[base].musculos.push(m);
+        });
+
+        var vistas = { front: [], back: [] };
+        ordem.forEach(function (base) {
+            var grupo = agrupados[base];
+            vistas[grupo.vista === "back" ? "back" : "front"].push(grupo);
         });
 
         function renderizarVista(titulo, itens) {
             if (!itens.length) return;
             var $group = $("<div>").addClass("ex-muscle-group");
             $group.append($("<p>").addClass("ex-muscle-group-title").text(titulo));
-            itens.forEach(function (m) {
-                var id = String(m.id);
-                var codigo = String(m.codigo || "");
-                var nome = escapeText(m.nome || codigo || ("Músculo " + id));
-                var valor = exercicioIntensidades[id] !== undefined ? exercicioIntensidades[id] : 0;
-                var $row = $("<div>").addClass("ex-muscle-item").attr({
+            itens.forEach(function (g) {
+                var ids = [];
+                var codigos = [];
+                var valor = 0;
+                (g.musculos || []).forEach(function (m) {
+                    var id = String(m.id);
+                    var codigo = String(m.codigo || "");
+                    if (id && ids.indexOf(id) === -1) ids.push(id);
+                    if (codigo && codigos.indexOf(codigo) === -1) codigos.push(codigo);
+                    var atual = exercicioIntensidades[id] !== undefined ? normalizarIntensidade(exercicioIntensidades[id]) : 0;
+                    if (atual > valor) valor = atual;
+                });
+                if (!ids.length) return;
+                var valorNormalizado = normalizarIntensidade(valor);
+                ids.forEach(function (id) { exercicioIntensidades[id] = valorNormalizado; });
+                var nome = escapeText(g.nome_base || ids[0]);
+                if (ids.length > 1) nome += " (E/D)";
+                var $row = $("<div>").addClass("ex-muscle-item").toggleClass("is-filled", valorNormalizado > 0).attr({
                     "data-ex-musculo-item": "1",
-                    "data-musculo-id": id,
-                    "data-codigo": codigo,
-                    "data-vista": String(m.vista || "front"),
+                    "data-musculo-id": ids[0],
+                    "data-musculos": ids.join(","),
+                    "data-codigo": String(g.codigo_base || ""),
+                    "data-codigos": codigos.join(","),
+                    "data-vista": String(g.vista || "front"),
+                    "data-preenchido": valorNormalizado > 0 ? "1" : "0",
                 });
                 $row.append($("<span>").addClass("ex-muscle-name").text(nome));
                 var $label = $("<label>").addClass("ex-muscle-intensity");
@@ -766,12 +840,20 @@
                     min: "0",
                     max: "10",
                     step: "1",
-                    value: String(normalizarIntensidade(valor)),
+                    value: String(valorNormalizado),
                     inputmode: "numeric",
-                    "data-ex-intensidade": id,
+                    "data-ex-intensidade": ids[0],
                 }).addClass("input ex-intensity-input");
                 $label.append($int);
                 $row.append($label);
+                ids.slice(1).forEach(function (idEspelho) {
+                    $row.append($("<input>").attr({
+                        type: "hidden",
+                        value: String(valorNormalizado),
+                        "data-ex-intensidade": idEspelho,
+                        "data-ex-intensidade-espelho": "1",
+                    }));
+                });
                 $group.append($row);
             });
             $lista.append($group);
@@ -788,11 +870,14 @@
         var $form = $(getFormExercicio());
         $form.find("[data-ex-musculo-item]").each(function () {
             var $row = $(this);
-            var codigo = String($row.attr("data-codigo") || "");
-            var id = String($row.attr("data-musculo-id") || "");
-            if (!codigo) return;
-            var intensidade = normalizarIntensidade($row.find('[data-ex-intensidade="' + id + '"]').val());
-            state[codigo] = { intensidade: intensidade, selected: intensidade > 0 };
+            var codigos = codigosDoMusculoItem($row);
+            if (!codigos.length) return;
+            var $input = $row.find(".ex-intensity-input").first();
+            if (!$input.length) $input = $row.find("[data-ex-intensidade]").first();
+            var intensidade = normalizarIntensidade($input.val());
+            codigos.forEach(function (codigo) {
+                state[codigo] = { intensidade: intensidade, selected: intensidade > 0 };
+            });
         });
         return state;
     }
@@ -805,14 +890,18 @@
     function toggleMusculoMapa(codigo) {
         var $form = $(getFormExercicio());
         if (!$form.length) return;
-        var $row = $form.find('[data-ex-musculo-item][data-codigo="' + String(codigo) + '"]').first();
+        var alvo = String(codigo || "");
+        var $row = $form.find("[data-ex-musculo-item]").filter(function () {
+            return codigosDoMusculoItem($(this)).indexOf(alvo) !== -1;
+        }).first();
         if (!$row.length) return;
-        var id = String($row.attr("data-musculo-id") || "");
-        var $int = $row.find('[data-ex-intensidade="' + id + '"]');
+        var $int = $row.find(".ex-intensity-input").first();
+        if (!$int.length) $int = $row.find("[data-ex-intensidade]").first();
         var atual = normalizarIntensidade($int.val());
         var novo = atual > 0 ? 0 : 5;
-        $int.val(String(novo));
-        exercicioIntensidades[id] = novo;
+        $row.find("[data-ex-intensidade]").val(String(novo));
+        idsDoMusculoItem($row).forEach(function (id) { exercicioIntensidades[id] = novo; });
+        atualizarDestaqueMusculoItem($row);
         atualizarMapaMuscular();
     }
 
@@ -1264,6 +1353,7 @@
         $root.find("[data-ex-filtro-grupo]").val("");
         $root.find("[data-ex-filtro-equipamento]").val("");
         $root.find("[data-ex-filtro-carga], [data-ex-filtro-tempo]").prop("checked", false);
+        atualizarRotulosFiltrosToggle();
         $root.find("[data-ex-busca]").val("");
         carregarOpcoes({}).always(function () { if (ativo) carregarLista(); });
     }
@@ -1283,11 +1373,7 @@
             aoMudarFiltroEquipamento();
         });
         $root.on("change.exercicios", "[data-ex-filtro-carga], [data-ex-filtro-tempo]", function () {
-            var $atual = $(this);
-            var attr = $atual.is("[data-ex-filtro-carga]") ? "data-ex-filtro-carga" : "data-ex-filtro-tempo";
-            if ($atual.is(":checked")) {
-                $root.find("[" + attr + "]").not($atual).prop("checked", false);
-            }
+            atualizarRotuloFiltroToggle($(this));
             carregarLista();
         });
         $root.on("input.exercicios", "[data-ex-busca]", function () {
@@ -1437,9 +1523,18 @@
 
         // Intensidade por músculo
         $(document).on("input.exercicios change.exercicios", "#formExercicio [data-ex-intensidade]", function () {
-            var id = String($(this).attr("data-ex-intensidade") || "");
-            var val = normalizarIntensidade($(this).val());
-            if (id) exercicioIntensidades[id] = val;
+            var $input = $(this);
+            if ($input.is("[data-ex-intensidade-espelho]")) return;
+            var val = normalizarIntensidade($input.val());
+            var $row = $input.closest("[data-ex-musculo-item]");
+            if ($row.length) {
+                $row.find("[data-ex-intensidade]").not($input).val(String(val));
+                idsDoMusculoItem($row).forEach(function (id) { exercicioIntensidades[id] = val; });
+                atualizarDestaqueMusculoItem($row);
+            } else {
+                var id = String($input.attr("data-ex-intensidade") || "");
+                if (id) exercicioIntensidades[id] = val;
+            }
             atualizarMapaMuscular();
         });
     }
@@ -1459,6 +1554,7 @@
 
             bindEventos();
             ativarTab("exercicios");
+            atualizarRotulosFiltrosToggle();
             initBodyMap();
 
             carregarOpcoes({}).always(function () {

@@ -210,8 +210,10 @@ try {
                                 </div>
                             </div>
 
-                            <div class="ex-muscle-list" data-ex-musculos-lista>
-                                <p class="ex-empty ex-empty--inline">Selecione grupos musculares na aba <strong>Músculos trabalhados</strong> para definir a intensidade por músculo.</p>
+                            <div class="ex-muscle-list-wrap">
+                                <div class="ex-muscle-list" data-ex-musculos-lista>
+                                    <p class="ex-empty ex-empty--inline">Selecione grupos musculares na aba <strong>Músculos trabalhados</strong> para definir a intensidade por músculo.</p>
+                                </div>
                             </div>
                         </div>
                     </div>

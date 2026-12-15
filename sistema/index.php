@@ -274,7 +274,7 @@ $assetVersion = static function (string $path): string {
                                         data-page="view/minhas-rotinas/minhas-rotinas.php"
                                         data-styles="view/minhas-rotinas/minhas-rotinas.css"
                                         data-scripts="../public/assets/js/vendor/body-muscles/body-muscles.umd.min.js, ../public/assets/js/treino-body-map.js, view/minhas-rotinas/minhas-rotinas.js"
-                                        data-modals="view/minhas-rotinas/modais/nova-rotina.php, view/minhas-rotinas/modais/serie.php"
+                                        data-modals="view/minhas-rotinas/modais/nova-rotina.php, view/minhas-rotinas/modais/serie.php, view/minhas-rotinas/modais/adicionar-exercicio-rotina.php, view/minhas-rotinas/modais/detalhes-treino.php, view/minhas-rotinas/modais/mapa-exercicio.php"
                                         data-label="Minhas rotinas"
                                         title="Minhas rotinas"
                                     >
@@ -511,6 +511,7 @@ $assetVersion = static function (string $path): string {
             integrity="sha256-P4IlcYIfOn3YB0zga4ZJhrt/OdwjOrKSQsdxQykVcM4="
             crossorigin="anonymous"
         ></script>
+        <script src="<?= $publicBaseAttr ?>assets/js/vendor/sweetalert2/sweetalert2.all.min.js?v=<?= $assetVersion(__DIR__ . '/../public/assets/js/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
         <script src="<?= $publicBaseAttr ?>assets/js/base.js?v=<?= $assetVersion(__DIR__ . '/../public/assets/js/base.js') ?>"></script>
     </body>
 </html>

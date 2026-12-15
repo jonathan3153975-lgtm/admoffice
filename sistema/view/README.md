@@ -140,3 +140,8 @@ Os modais ficam fora da página do módulo (`#modalRoot`), portanto:
 - Prefira delegar eventos à raiz do módulo (`root`), que é removida junto com
   o HTML.
 - O HTML do módulo é um fragmento: não inclua `<html>`, `<head>` ou `<body>`.
+
+
+
+https://jichunhou.me/FebruarySea-Design-Assets/#motions
+Gif dos movimentos;

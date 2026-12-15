@@ -113,19 +113,12 @@ $textoContador = $totalExercicios . ($totalExercicios === 1 ? ' exercício' : ' 
                 <fieldset class="field ex-filter ex-filter--toggle-group">
                     <legend class="field-label">Carga</legend>
                     <div class="ex-toggle-options" role="group" aria-label="Filtro de carga">
-                        <label class="ex-toggle" for="filtroCargaCom">
+                        <label class="ex-toggle" for="filtroCarga">
                             <span class="switch">
-                                <input id="filtroCargaCom" type="checkbox" name="com_carga" value="1" data-ex-filtro-carga="1" />
+                                <input id="filtroCarga" type="checkbox" name="com_carga" value="1" data-ex-filtro-carga="1" />
                                 <span class="switch-track" aria-hidden="true"></span>
                             </span>
-                            <span class="ex-toggle-text">Com carga</span>
-                        </label>
-                        <label class="ex-toggle" for="filtroCargaSem">
-                            <span class="switch">
-                                <input id="filtroCargaSem" type="checkbox" name="com_carga" value="0" data-ex-filtro-carga="0" />
-                                <span class="switch-track" aria-hidden="true"></span>
-                            </span>
-                            <span class="ex-toggle-text">Sem carga</span>
+                            <span class="ex-toggle-text" data-ex-filtro-carga-texto>Sem carga</span>
                         </label>
                     </div>
                 </fieldset>
@@ -133,19 +126,12 @@ $textoContador = $totalExercicios . ($totalExercicios === 1 ? ' exercício' : ' 
                 <fieldset class="field ex-filter ex-filter--toggle-group">
                     <legend class="field-label">Tempo</legend>
                     <div class="ex-toggle-options" role="group" aria-label="Filtro de tempo">
-                        <label class="ex-toggle" for="filtroTempoCom">
+                        <label class="ex-toggle" for="filtroTempo">
                             <span class="switch">
-                                <input id="filtroTempoCom" type="checkbox" name="com_tempo" value="1" data-ex-filtro-tempo="1" />
+                                <input id="filtroTempo" type="checkbox" name="com_tempo" value="1" data-ex-filtro-tempo="1" />
                                 <span class="switch-track" aria-hidden="true"></span>
                             </span>
-                            <span class="ex-toggle-text">Com tempo</span>
-                        </label>
-                        <label class="ex-toggle" for="filtroTempoSem">
-                            <span class="switch">
-                                <input id="filtroTempoSem" type="checkbox" name="com_tempo" value="0" data-ex-filtro-tempo="0" />
-                                <span class="switch-track" aria-hidden="true"></span>
-                            </span>
-                            <span class="ex-toggle-text">Sem tempo</span>
+                            <span class="ex-toggle-text" data-ex-filtro-tempo-texto>Sem tempo</span>
                         </label>
                     </div>
                 </fieldset>

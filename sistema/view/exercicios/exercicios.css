@@ -321,6 +321,9 @@
     text-transform: uppercase;
     color: var(--texto-suave);
 }
+.ex-muscle-list-wrap {
+    min-width: 0;
+}
 .ex-muscle-list {
     max-height: 340px;
     overflow: auto;
@@ -351,6 +354,17 @@
 }
 .ex-muscle-item:hover {
     background: #f7f9fc;
+}
+.ex-muscle-item.is-filled {
+    background: #fff8e1;
+    box-shadow: inset 3px 0 0 var(--cor-10, #d4a017);
+}
+.ex-muscle-item.is-filled:hover {
+    background: #fff3c4;
+}
+.ex-muscle-item.is-filled .ex-muscle-name {
+    color: var(--cor-30);
+    font-weight: 600;
 }
 .ex-muscle-check {
     display: inline-flex;
@@ -518,12 +532,47 @@
 @media (min-width: 900px) {
     .ex-muscle-layout {
         grid-template-columns: minmax(260px, 0.95fr) minmax(0, 1.25fr);
-        align-items: start;
+        grid-template-rows: auto auto auto;
+        column-gap: 18px;
+        row-gap: 0;
+        align-items: stretch;
+    }
+    .ex-muscle-map-col,
+    .ex-muscle-pick-col {
+        display: contents;
+    }
+    .ex-muscle-map-col > .ex-map-head,
+    .ex-muscle-pick-col > .ex-map-head {
+        grid-row: 1;
+    }
+    .ex-muscle-map-col > .ex-map-head {
+        grid-column: 1;
+    }
+    .ex-muscle-pick-col > .ex-map-head {
+        grid-column: 2;
     }
     .ex-body-map {
+        grid-column: 1;
+        grid-row: 2;
         min-height: 380px;
         position: sticky;
         top: 8px;
+    }
+    .ex-map-legend {
+        grid-column: 1;
+        grid-row: 3;
+    }
+    .ex-muscle-list-wrap {
+        grid-column: 2;
+        grid-row: 2;
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+    }
+    .ex-muscle-list {
+        position: absolute;
+        inset: 0;
+        max-height: none;
     }
 }
 

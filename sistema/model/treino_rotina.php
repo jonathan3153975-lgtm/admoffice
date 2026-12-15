@@ -135,11 +135,20 @@ if (!function_exists('treinoRotinaListar')) {
     {
         $where = $ativoSo ? 'WHERE r.ativo = 1' : '';
         $sql = 'SELECT r.id, r.nome, r.descricao, r.usuario_id, r.ativo, r.criado_em, r.atualizado_em,
-                       COUNT(re.id) AS total_exercicios
+                       COUNT(re.id) AS total_exercicios,
+                       ue.ultima_execucao_em,
+                       ue.sessoes_abertas
                   FROM tb_treino_rotina r
              LEFT JOIN tb_treino_rotina_exercicio re ON re.rotina_id = r.id
+             LEFT JOIN (
+                       SELECT rotina_id,
+                              MAX(iniciada_em) AS ultima_execucao_em,
+                              SUM(CASE WHEN finalizada_em IS NULL THEN 1 ELSE 0 END) AS sessoes_abertas
+                         FROM tb_treino_sessao
+                        GROUP BY rotina_id
+                       ) ue ON ue.rotina_id = r.id
                 ' . $where . '
-              GROUP BY r.id, r.nome, r.descricao, r.usuario_id, r.ativo, r.criado_em, r.atualizado_em
+              GROUP BY r.id, r.nome, r.descricao, r.usuario_id, r.ativo, r.criado_em, r.atualizado_em, ue.ultima_execucao_em, ue.sessoes_abertas
               ORDER BY r.ativo DESC, r.nome ASC, r.id DESC';
         $stmt = db()->query($sql);
         $rows = $stmt ? $stmt->fetchAll() : [];
@@ -147,6 +156,7 @@ if (!function_exists('treinoRotinaListar')) {
             $row['id'] = (int) $row['id'];
             $row['ativo'] = (int) $row['ativo'];
             $row['total_exercicios'] = (int) ($row['total_exercicios'] ?? 0);
+            $row['em_execucao'] = ((int) ($row['sessoes_abertas'] ?? 0) > 0) ? 1 : 0;
         }
         unset($row);
         return $rows;
@@ -538,6 +548,14 @@ if (!function_exists('treinoRotinaDetalhes')) {
             foreach ($sessaoExercicios as $se) {
                 $seId = (int) $se['id'];
                 $exercicioId = (int) $se['exercicio_id'];
+                $dadosExercicioSessao = null;
+                if (function_exists('treinoExercicioBuscar')) {
+                    $dadosExercicioSessao = treinoExercicioBuscar($exercicioId) ?: null;
+                }
+                $nomeExercicioSessao = $nomesPorExercicio[$exercicioId] ?? null;
+                if ($nomeExercicioSessao === null && is_array($dadosExercicioSessao)) {
+                    $nomeExercicioSessao = $dadosExercicioSessao['nome'] ?? null;
+                }
                 $sessaoAtiva['exercicios'][] = [
                     'id' => $seId,
                     'sessao_exercicio_id' => $seId,
@@ -545,7 +563,8 @@ if (!function_exists('treinoRotinaDetalhes')) {
                     'exercicio_id' => $exercicioId,
                     'ordem' => (int) ($se['ordem'] ?? 0),
                     'observacao' => $se['observacao'],
-                    'nome' => $nomesPorExercicio[$exercicioId] ?? null,
+                    'nome' => $nomeExercicioSessao,
+                    'exercicio' => $dadosExercicioSessao,
                     'series' => $seriesPorSessaoExercicio[$seId] ?? [],
                 ];
             }
@@ -656,6 +675,48 @@ if (!function_exists('treinoRotinaExercicioAdicionar')) {
             throw $e;
         }
         return (int) db()->lastInsertId();
+    }
+}
+
+if (!function_exists('treinoRotinaExercicioSubstituir')) {
+    /**
+     * Substitui o exercício de um vínculo da rotina, preservando a ordem e as séries planejadas.
+     */
+    function treinoRotinaExercicioSubstituir(int $id, int $exercicioId): bool
+    {
+        $id = treinoRotinaExigirId($id, 'Exercício da rotina');
+        $exercicioId = treinoRotinaExigirId($exercicioId, 'Exercício');
+
+        $vinculo = treinoRotinaExercicioBuscarVinculo($id);
+        if (!$vinculo) {
+            return false;
+        }
+        if ((int) $vinculo['exercicio_id'] === $exercicioId) {
+            return true;
+        }
+        if (function_exists('treinoExercicioBuscar')) {
+            $ex = treinoExercicioBuscar($exercicioId);
+            if (!$ex) {
+                throw new InvalidArgumentException('Exercício não encontrado.');
+            }
+        }
+
+        $stmt = db()->prepare(
+            'UPDATE tb_treino_rotina_exercicio
+                SET exercicio_id = :exercicio_id
+              WHERE id = :id'
+        );
+        $stmt->bindValue(':exercicio_id', $exercicioId, PDO::PARAM_INT);
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        try {
+            $stmt->execute();
+        } catch (PDOException $e) {
+            if (treinoRotinaEhConflitoUnico($e)) {
+                throw new RuntimeException('Este exercício já está na rotina.');
+            }
+            throw $e;
+        }
+        return true;
     }
 }
 
@@ -781,6 +842,25 @@ if (!function_exists('treinoRotinaSerieSalvar')) {
     }
 }
 
+if (!function_exists('treinoSessaoSerieExcluir')) {
+    function treinoSessaoSerieExcluir(int $id, ?int $sessaoExercicioId = null): bool
+    {
+        $id = treinoRotinaExigirId($id, 'Série da sessão');
+        if ($sessaoExercicioId !== null && $sessaoExercicioId > 0) {
+            $stmt = db()->prepare(
+                'DELETE FROM tb_treino_sessao_serie
+                  WHERE id = :id AND sessao_exercicio_id = :sessao_exercicio_id'
+            );
+            $stmt->bindValue(':sessao_exercicio_id', $sessaoExercicioId, PDO::PARAM_INT);
+        } else {
+            $stmt = db()->prepare('DELETE FROM tb_treino_sessao_serie WHERE id = :id');
+        }
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->rowCount() > 0;
+    }
+}
+
 if (!function_exists('treinoRotinaBindSerieCampos')) {
     function treinoRotinaBindSerieCampos(
         PDOStatement $stmt,
@@ -817,6 +897,108 @@ if (!function_exists('treinoSessaoBuscar')) {
         $stmt->execute();
         $row = $stmt->fetch();
         return $row ?: null;
+    }
+}
+
+if (!function_exists('treinoSessaoListar')) {
+    function treinoSessaoListar(): array
+    {
+        $sql = 'SELECT s.id, s.rotina_id, s.usuario_id, s.iniciada_em, s.finalizada_em, s.observacao,
+                       r.nome AS rotina_nome,
+                       COUNT(DISTINCT se.id) AS total_exercicios,
+                       COUNT(ss.id) AS total_series,
+                       COALESCE(SUM(CASE WHEN ss.concluida_em IS NOT NULL THEN 1 ELSE 0 END), 0) AS total_series_concluidas
+                  FROM tb_treino_sessao s
+             LEFT JOIN tb_treino_rotina r ON r.id = s.rotina_id
+             LEFT JOIN tb_treino_sessao_exercicio se ON se.sessao_id = s.id
+             LEFT JOIN tb_treino_sessao_serie ss ON ss.sessao_exercicio_id = se.id
+              GROUP BY s.id, s.rotina_id, s.usuario_id, s.iniciada_em, s.finalizada_em, s.observacao, r.nome
+              ORDER BY s.iniciada_em DESC, s.id DESC';
+        $rows = db()->query($sql)->fetchAll();
+        foreach ($rows as &$row) {
+            $row['id'] = (int) $row['id'];
+            $row['rotina_id'] = (int) $row['rotina_id'];
+            $row['usuario_id'] = $row['usuario_id'] !== null ? (int) $row['usuario_id'] : null;
+            $row['total_exercicios'] = (int) ($row['total_exercicios'] ?? 0);
+            $row['total_series'] = (int) ($row['total_series'] ?? 0);
+            $row['total_series_concluidas'] = (int) ($row['total_series_concluidas'] ?? 0);
+        }
+        unset($row);
+        return $rows;
+    }
+}
+
+if (!function_exists('treinoSessaoDetalhes')) {
+    function treinoSessaoDetalhes(int $id): ?array
+    {
+        $sessao = treinoSessaoBuscar($id);
+        if (!$sessao) {
+            return null;
+        }
+        $rotina = treinoRotinaBuscar((int) $sessao['rotina_id']);
+        $sessao['id'] = (int) $sessao['id'];
+        $sessao['rotina_id'] = (int) $sessao['rotina_id'];
+        $sessao['usuario_id'] = $sessao['usuario_id'] !== null ? (int) $sessao['usuario_id'] : null;
+        $sessao['rotina_nome'] = $rotina['nome'] ?? null;
+
+        $stmt = db()->prepare(
+            'SELECT se.id, se.sessao_id, se.exercicio_id, se.ordem, se.observacao,
+                    e.nome, e.grupo_muscular_id, gm.nome AS grupo_nome,
+                    e.equipamento_id, eq.nome AS equipamento_nome
+               FROM tb_treino_sessao_exercicio se
+          LEFT JOIN tb_treino_exercicio e ON e.id = se.exercicio_id
+          LEFT JOIN tb_treino_grupo_muscular gm ON gm.id = e.grupo_muscular_id
+          LEFT JOIN tb_treino_equipamento eq ON eq.id = e.equipamento_id
+              WHERE se.sessao_id = :sessao_id
+              ORDER BY se.ordem ASC, se.id ASC'
+        );
+        $stmt->bindValue(':sessao_id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+        $exercicios = $stmt->fetchAll();
+
+        $seIds = [];
+        foreach ($exercicios as $ex) {
+            $seIds[] = (int) $ex['id'];
+        }
+        $seriesPor = [];
+        if ($seIds !== []) {
+            $placeholders = implode(',', array_fill(0, count($seIds), '?'));
+            $stmtSeries = db()->prepare(
+                'SELECT id, sessao_exercicio_id, numero, tipo, carga, repeticoes, tempo_segundos,
+                        distancia_m, descanso_segundos, concluida_em, criado_em, atualizado_em
+                   FROM tb_treino_sessao_serie
+                  WHERE sessao_exercicio_id IN (' . $placeholders . ')
+                  ORDER BY sessao_exercicio_id ASC, numero ASC, id ASC'
+            );
+            foreach ($seIds as $i => $seId) {
+                $stmtSeries->bindValue($i + 1, $seId, PDO::PARAM_INT);
+            }
+            $stmtSeries->execute();
+            foreach ($stmtSeries->fetchAll() as $serie) {
+                $vid = (int) $serie['sessao_exercicio_id'];
+                $seriesPor[$vid][] = treinoSessaoNormalizarSerieRow($serie);
+            }
+        }
+
+        $out = [];
+        foreach ($exercicios as $ex) {
+            $seId = (int) $ex['id'];
+            $out[] = [
+                'id' => $seId,
+                'sessao_id' => (int) $ex['sessao_id'],
+                'exercicio_id' => (int) $ex['exercicio_id'],
+                'ordem' => (int) ($ex['ordem'] ?? 0),
+                'observacao' => $ex['observacao'],
+                'nome' => $ex['nome'],
+                'grupo_muscular_id' => $ex['grupo_muscular_id'] !== null ? (int) $ex['grupo_muscular_id'] : null,
+                'grupo_nome' => $ex['grupo_nome'],
+                'equipamento_id' => $ex['equipamento_id'] !== null ? (int) $ex['equipamento_id'] : null,
+                'equipamento_nome' => $ex['equipamento_nome'],
+                'series' => $seriesPor[$seId] ?? [],
+            ];
+        }
+
+        return ['sessao' => $sessao, 'exercicios' => $out];
     }
 }
 
@@ -955,6 +1137,33 @@ if (!function_exists('treinoSessaoExercicioBuscar')) {
         $stmt->execute();
         $row = $stmt->fetch();
         return $row ?: null;
+    }
+}
+
+if (!function_exists('treinoSessaoExercicioSubstituir')) {
+    function treinoSessaoExercicioSubstituir(int $sessaoExercicioId, int $exercicioId): bool
+    {
+        $sessaoExercicioId = treinoRotinaExigirId($sessaoExercicioId, 'Exercício da sessão');
+        $exercicioId = treinoRotinaExigirId($exercicioId, 'Exercício');
+        $vinculo = treinoSessaoExercicioBuscar($sessaoExercicioId);
+        if (!$vinculo) {
+            return false;
+        }
+        if ((int) $vinculo['exercicio_id'] === $exercicioId) {
+            return true;
+        }
+        if (function_exists('treinoExercicioBuscar') && !treinoExercicioBuscar($exercicioId)) {
+            throw new InvalidArgumentException('Exercício não encontrado.');
+        }
+        $stmt = db()->prepare(
+            'UPDATE tb_treino_sessao_exercicio
+                SET exercicio_id = :exercicio_id
+              WHERE id = :id'
+        );
+        $stmt->bindValue(':exercicio_id', $exercicioId, PDO::PARAM_INT);
+        $stmt->bindValue(':id', $sessaoExercicioId, PDO::PARAM_INT);
+        $stmt->execute();
+        return true;
     }
 }
 
